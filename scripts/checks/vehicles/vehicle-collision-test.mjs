@@ -11,7 +11,7 @@ assert.ok(vehicleFootprintContact(a,{x:a.x,z:a.z,y:0,yaw:a.yaw},b,{x:b.x,z:b.z,y
 assert.equal(vehicleFootprintContact(a,{x:0,z:0,y:0,yaw:0},car(4,0),{x:4,z:0,y:0,yaw:0}),null,'separated vehicles should not contact');
 assert.equal(vehicleFootprintContact(a,{x:0,z:0,y:0,yaw:0},car(0,-4.2),{x:0,z:-4.2,y:5,yaw:0}),null,'vehicles on vertically separated road levels should not contact');
 
-const headA=car(0,0,0,1200),headB=car(0,-8,Math.PI,1800);
+const headA=car(0,0,0,1200),headB=car(0,-4.2,Math.PI,1800);
 headA.vz=-20;headB.vz=12;
 const momentumBefore=headA.spec.mass*headA.vz+headB.spec.mass*headB.vz;
 const stats=system.resolve([headA,headB],1/60);
