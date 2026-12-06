@@ -7,7 +7,7 @@ import { CARS } from '../../../src/vehicles/cars.js';
 import { Effects } from '../../../src/world/effects.js';
 
 globalThis.devicePixelRatio=1;
-let draws=0,buffers=0,blendEnabled=false,depthWriteEnabled=true;const drawStates=[];
+let draws=0,buffers=0,vertexArrays=0,attribPointers=0,blendEnabled=false,depthWriteEnabled=true;const drawStates=[];
 const gl={
  VERTEX_SHADER:35633,FRAGMENT_SHADER:35632,COMPILE_STATUS:35713,LINK_STATUS:35714,
  ARRAY_BUFFER:34962,STATIC_DRAW:35044,DYNAMIC_DRAW:35048,DEPTH_TEST:2929,LEQUAL:515,
@@ -16,9 +16,9 @@ const gl={
  createShader:()=>({}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,getShaderInfoLog:()=>'',
  createProgram:()=>({}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,getProgramInfoLog:()=>'',createTexture:()=>({}),bindTexture(){},texImage2D(){},texParameteri(){},generateMipmap(){},createFramebuffer:()=>({}),bindFramebuffer(){},framebufferTexture2D(){},drawBuffers(){},readBuffer(){},checkFramebufferStatus:()=>36053,deleteTexture(){},deleteFramebuffer(){},clearDepth(){},polygonOffset(){},activeTexture(){},
  getAttribLocation:(p,n)=>({aPosition:0,aNormal:1,aColor:2,aUV:3,aMaterial:4}[n]??5),getUniformLocation:(p,n)=>({name:n}),
- createBuffer:()=>({id:++buffers}),bindBuffer(){},bufferData(){},deleteBuffer(){},deleteProgram(){},
+ createBuffer:()=>({id:++buffers}),bindBuffer(){},bufferData(){},deleteBuffer(){},createVertexArray:()=>({id:++vertexArrays}),bindVertexArray(){},deleteVertexArray(){},deleteProgram(){},
  clearColor(){},enable(cap){if(cap===3042)blendEnabled=true;},disable(cap){if(cap===3042)blendEnabled=false;},depthFunc(){},blendFunc(){},viewport(){},clear(){},useProgram(){},
- uniformMatrix4fv(){},uniform3f(){},uniform1f(){},uniform2f(){},uniform1i(){},enableVertexAttribArray(){},disableVertexAttribArray(){},vertexAttrib1f(){},vertexAttrib4f(){},vertexAttribPointer(){},
+ uniformMatrix4fv(){},uniform3f(){},uniform1f(){},uniform2f(){},uniform1i(){},enableVertexAttribArray(){},disableVertexAttribArray(){},vertexAttrib1f(){},vertexAttrib4f(){},vertexAttribPointer(){attribPointers++;},
  drawArrays(mode,first,count){draws++;drawStates.push({blend:blendEnabled,depthWrite:depthWriteEnabled,count});assert.ok(count>=0);},depthMask(value){depthWriteEnabled=value;},
 };
 const canvas={width:0,height:0,clientWidth:1280,clientHeight:720,getContext:(name)=>name==='webgl2'?gl:null};
@@ -48,7 +48,7 @@ assert.deepEqual([...renderer.lightVP],shadowMatrix,'shadow projection must stay
 renderer.renderWorld(world,car);
 renderer.begin(movedCamera,night,1/60,car);
 assert.notDeepEqual([...renderer.lightVP],shadowMatrix,'shadow projection may move when the matching depth map is refreshed');
-renderer.renderWorld(world,car);renderer.drawSky(movedCamera,night.sky);const carDrawStart=drawStates.length;car.draw(renderer,1);const playerCarDrawStates=drawStates.slice(carDrawStart);assert.equal(playerCarDrawStates.length,7,'player car should draw body, exterior details, lamps and four wheels in opaque passes');assert.ok(playerCarDrawStates.every(state=>!state.blend&&state.depthWrite), 'every player-car mesh must use opaque blending-off/depth-write-on state');car.draw(renderer,1,true);renderer.end();
+renderer.renderWorld(world,car);renderer.drawSky(movedCamera,night.sky);const carDrawStart=drawStates.length;car.draw(renderer,1);const playerCarDrawStates=drawStates.slice(carDrawStart);assert.equal(playerCarDrawStates.length,7,'player car should draw body, exterior details, lamps and four wheels in opaque passes');const cachedPointerCount=attribPointers;car.draw(renderer,1);assert.equal(attribPointers,cachedPointerCount,'repeated draws of the same meshes must reuse vertex attribute configuration');assert.ok(vertexArrays>0,'renderer should cache per-mesh WebGL vertex array objects');assert.ok(playerCarDrawStates.every(state=>!state.blend&&state.depthWrite), 'every player-car mesh must use opaque blending-off/depth-write-on state');car.draw(renderer,1,true);renderer.end();
 const effects=new Effects(gl);effects.update(car,world,camera,1/60);effects.draw(renderer);
 assert.ok(draws>=80,`expected visible world, shadow, car and sky draw calls; got ${draws}`);
 assert.ok(buffers>20,'should allocate geometry buffers');
