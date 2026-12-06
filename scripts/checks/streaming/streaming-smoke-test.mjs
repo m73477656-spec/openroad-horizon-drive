@@ -11,7 +11,8 @@ const commitDesired=()=>{
   if(world.chunks.has(key))continue;
   const chunk=makeChunk();world.chunks.set(key,chunk);world._addCollisionChunk(key,chunk);
  }
- world._flushStaleChunks();
+ // Simulate the following animation frames while the bounded cleanup queue drains.
+ for(let frame=0;frame<16&&world._flushStaleChunks()>0;frame++){}
 };
 const cameraAt=(x,z,yaw)=>({
  position:[x-Math.sin(yaw)*12,6,z+Math.cos(yaw)*12],
