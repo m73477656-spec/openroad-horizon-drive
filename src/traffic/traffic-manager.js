@@ -123,7 +123,7 @@ export class TrafficManager {
     return nearest;
   }
 
-  update(dt, player, world) {
+  update(dt, player, world, frameEnvironment = null) {
     if (!this.enabled || !player || !world) return;
     dt = Math.max(0, Math.min(0.04, dt || 0));
     this.elapsed += dt;
@@ -153,7 +153,7 @@ export class TrafficManager {
     for (const agent of this.agents) {
       const leadDistance = this._leadDistance(agent, player);
       const controls = agent.update(dt, { network: this.network, leadDistance });
-      agent.car.update(dt, controls, world);
+      agent.car.update(dt, controls, world, frameEnvironment);
     }
   }
 
