@@ -15,8 +15,9 @@
     "check:rendering": "node ./scripts/checks/rendering/vehicle-geometry-smoke-test.mjs && node ./scripts/checks/rendering/render-smoke-test.mjs && node ./scripts/checks/rendering/texture-smoke-test.mjs && node ./scripts/checks/rendering/texture-transaction-test.mjs && node ./scripts/checks/rendering/gpu-upload-failure-test.mjs",
     "check:integration": "node ./scripts/checks/integration/smoke-test.mjs && node ./scripts/checks/integration/worker-smoke-test.mjs && node ./scripts/checks/integration/browser-worker-mode-test.mjs && node ./scripts/checks/integration/index-smoke-test.mjs && node ./scripts/checks/integration/release-audit-test.mjs",
     "check:performance": "node --expose-gc ./scripts/checks/performance/chunk-budget-smoke-test.mjs && node ./scripts/checks/performance/streaming-runtime-budget-test.mjs",
-    "check": "npm run check:static && npm run check:vehicle-physics && npm run check:world && npm run check:streaming && npm run check:input && npm run check:rendering && npm run check:integration && npm run check:performance",
+    "check": "npm run check:static && npm run check:vehicle-physics && npm run check:vehicle-collisions && npm run check:world && npm run check:streaming && npm run check:input && npm run check:rendering && npm run check:integration && npm run check:performance",
     "check:memory": "node --expose-gc ./scripts/checks/performance/leak-test.mjs",
-    "check:vehicle-physics": "node ./scripts/checks/vehicles/slope-traction-test.mjs"
+    "check:vehicle-physics": "node ./scripts/checks/vehicles/slope-traction-test.mjs",
+    "check:vehicle-collisions": "node ./scripts/checks/vehicles/vehicle-collision-test.mjs"
   }
 }

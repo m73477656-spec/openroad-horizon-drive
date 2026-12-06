@@ -135,6 +135,7 @@ const { damp } = __require("src/core/math.js");
 const { applyMouseLookDelta } = __require("src/input/mouse-look.js");
 const { UI } = __require("src/ui/ui.js");
 const { getChunkUploadBudget } = __require("src/world/upload-budget.js");
+const { VehicleCollisionSystem } = __require("src/vehicles/vehicle-collision-system.js");
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Asset cache unavailable:',error));
 
 const canvas=document.getElementById('game');
@@ -166,6 +167,7 @@ const spawn=world.spawnPoint();
 let car=new Car(selectedSpec,visualFor(gl,selectedSpec),spawn.x,spawn.z);
 car.y=spawn.y;
 const traffic=new TrafficManager(gl,{maxAgents:14});
+const vehicleCollisions=new VehicleCollisionSystem();
 world.update(car.x,car.z,car.yaw,car.speedKmh);
 
 let started=false,paused=false,garageWasPause=false,cameraMode=0,loadingFrames=0;
@@ -261,7 +263,7 @@ function chooseCar(index){
  car=next;ui.setCar(car);ui.toast(`${spec.name} · ГОТОВ К СТАРТУ`);
 }
 ui.setCar(car);
-ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
+ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();vehicleCollisions.reset();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
 ui.onWeatherChange=(weatherId)=>{world.setWeather(weatherId);ui.toast(`ПОГОДА: ${WEATHER_TYPES.find(w=>w.id===weatherId)?.name||'ЯСНО'}`);};
 ui.onConfirm=chooseCar;
 ui.onClose=()=>{if(!started)return;paused=false;ui.hidePause();garageWasPause=false;requestGamePointerLock();};
@@ -270,7 +272,7 @@ ui.bindActions({
  onPause:()=>{togglePause();},
  onResume:()=>{paused=false;ui.hidePause();requestGamePointerLock();},
  onGarage:()=>{garageWasPause=paused;paused=true;releaseCameraMouse();ui.openGarage();syncPointerCursor();},
- onMenu:()=>{started=false;paused=false;traffic.invalidate();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=0;car.wheelCompression=[0,0,0,0];car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
+ onMenu:()=>{started=false;paused=false;traffic.invalidate();vehicleCollisions.reset();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=0;car.wheelCompression=[0,0,0,0];car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
 });
 
 function togglePause(){
@@ -323,7 +325,7 @@ function frameLoop(now){
  if(input.consume('freeLook')){if(freeLookActive)exitFreeLook();else if(started&&!paused&&!ui.garageOpen)requestCameraMouse();}
  if(input.consume('pause'))togglePause();
  if(input.consume('camera'))swapCamera();
- if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
+ if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.collisionYawRate=0;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
  if(input.consume('weather'))setWeather();
  input.decayMouseSteer(dt);const controls=input.read({includeMouse:!freeLookActive});
  // Free-look is a stable toggle: do not silently leave it after an idle timeout.
@@ -340,7 +342,7 @@ function frameLoop(now){
  // by vehicle physics, AI traffic and every rendering pass in this frame.
  world.updateEnvironment(simulating?dt:paused?dt*.15:dt*.35);
  const environment=world.environment();
- if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);}
+ if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);vehicleCollisions.resolve([car,...traffic.agents.map(agent=>agent.car)],dt,world);}
  updateCamera(dt);
  // Stream priority and stale-sector retention follow the actual camera view,
  // including Tab free-look, rather than the car body heading alone.
@@ -364,7 +366,7 @@ function frameLoop(now){
 }
 requestAnimationFrame(frameLoop);
 
-window.addEventListener('beforeunload',()=>{input.dispose();traffic.dispose();effects.dispose();world.dispose();renderer.dispose();audio.dispose();});
+window.addEventListener('beforeunload',()=>{input.dispose();traffic.dispose();vehicleCollisions.reset();effects.dispose();world.dispose();renderer.dispose();audio.dispose();});
 window.addEventListener('error',e=>{console.error(e.error||e.message);const label=document.getElementById('world-status');if(label)label.textContent='ОШИБКА РЕНДЕРА';});
 
 };
@@ -2248,6 +2250,18 @@ function carDesignFor(spec) {
   return CAR_DESIGNS[Math.abs(hash)%CAR_DESIGNS.length];
 }
 
+// Keep collision footprints aligned with the actual procedural body dimensions.
+function vehicleCollisionDimensions(spec = {}) {
+  const design = carDesignFor(spec);
+  const shape = DESIGN_PROFILES[design] || DESIGN_PROFILES.coupe;
+  const variant = Math.max(0, Math.floor(spec.bodyVariant || 0));
+  return {
+    width: shape.width + (variant % 3) * .025,
+    length: shape.length + (variant % 4) * .055,
+    height: Math.max(1.35, shape.roof + .18),
+  };
+}
+
 function wheelMesh(gl, spec, design) {
   const b = new MeshBuilder(), radius = design === 'rally' ? .43 : .405, width = design === 'muscle' || design === 'drift' ? .34 : .29, segments = 24;
   const tire = [.025, .033, .041], sidewall = [.07, .08, .09], rim = spec.wheelColor ? hexColor(spec.wheelColor) : [.48, .54, .58];
@@ -2552,14 +2566,14 @@ class Car {
     this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.wheelSpin = 0;
     this.steer = 0; this.rpm = .12; this.gear = 1; this.nitro = 100; this.boosting = false;
     this.driftPoints = 0; this.driftTimer = 0; this.bounce = 0; this.bounceVelocity = 0;
-    this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0;
+    this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
     this.pitch=0;this.roll=0;this.verticalVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeGravityAcceleration=0;this.availableTraction=0;
     this._parkedWheelMatrices=new Array(4);this._parkedWheelMatrixKeys=new Array(4).fill('');
   }
   reset(world) {
     this.x = 0; this.z = 0; this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015; this.yaw = 0;
-    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
+    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.collisionYawRate = 0; this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeGravityAcceleration=0;this.availableTraction=0;
   }
   update(dt,input,world,frameEnvironment=null){
@@ -2624,6 +2638,8 @@ class Car {
     // Preserve the velocity vector in world space while the chassis rotates, then
     // project it into the new vehicle frame. This creates natural slip/yaw inertia.
     const velocityX=f0[0]*fwd+r0[0]*side,velocityZ=f0[1]*fwd+r0[1]*side;
+    yawRate=clamp(yawRate+this.collisionYawRate,-1.25,1.25);
+    this.collisionYawRate*=Math.exp(-3.0*dt);
     this.yaw+=yawRate*dt;
     const f=[Math.sin(this.yaw),-Math.cos(this.yaw)],r=[Math.cos(this.yaw),Math.sin(this.yaw)];
     fwd=velocityX*f[0]+velocityZ*f[1];side=velocityX*r[0]+velocityZ*r[1];
@@ -2758,6 +2774,7 @@ function rendererPartMatrix(x, y, z, yaw, px, py, pz, steer, spin) {
 }
 module.exports.CAR_DESIGNS = CAR_DESIGNS;
 module.exports.carDesignFor = carDesignFor;
+module.exports.vehicleCollisionDimensions = vehicleCollisionDimensions;
 module.exports.buildCarVisual = buildCarVisual;
 module.exports.Car = Car;
 module.exports.rendererPartMatrix = rendererPartMatrix;
@@ -2993,6 +3010,182 @@ function copyVehicleState(next, old) {
 module.exports.visualCache = visualCache;
 module.exports.visualFor = visualFor;
 module.exports.copyVehicleState = copyVehicleState;
+
+};
+__factories["src/vehicles/vehicle-collision-system.js"] = function(module, exports, __require) {
+const { vehicleCollisionDimensions } = __require("src/vehicles/car.js");
+const EPSILON = 1e-7;
+const POSITION_SLOP = 0.025;
+const POSITION_CORRECTION = 0.82;
+const RESTITUTION = 0.12;
+const FRICTION = 0.42;
+const MAX_SWEEP_STEPS = 12;
+
+function forward(yaw) { return [Math.sin(yaw), -Math.cos(yaw)]; }
+function right(yaw) { return [Math.cos(yaw), Math.sin(yaw)]; }
+function dot(a,b) { return a[0]*b[0]+a[1]*b[1]; }
+function cross2(a,b) { return a[1]*b[0]-a[0]*b[1]; }
+function lerp(a,b,t) { return a+(b-a)*t; }
+function angleDelta(a,b) { return Math.atan2(Math.sin(b-a),Math.cos(b-a)); }
+function angleAt(a,b,t) { return a+angleDelta(a,b)*t; }
+function clamp(v,min,max) { return Math.max(min,Math.min(max,v)); }
+
+function stateOf(car) {
+  return {x:car.x,z:car.z,y:car.y||0,yaw:car.yaw||0};
+}
+function stateAt(a,b,t) {
+  return {x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t),y:lerp(a.y,b.y,t),yaw:angleAt(a.yaw,b.yaw,t)};
+}
+function footprint(car) {
+  const d=vehicleCollisionDimensions(car.spec||{});
+  return {
+    halfWidth:(car.collisionWidth||d.width)*.5,
+    halfLength:(car.collisionLength||d.length)*.5,
+    height:car.collisionHeight||d.height,
+  };
+}
+function projectionRadius(shape,yaw,axis) {
+  const f=forward(yaw),r=right(yaw);
+  return shape.halfLength*Math.abs(dot(f,axis))+shape.halfWidth*Math.abs(dot(r,axis));
+}
+
+// Separating-axis test for two oriented vehicle rectangles on the road plane.
+// Returns the shallowest penetration axis, oriented from A toward B.
+function vehicleFootprintContact(a,sa,b,sb) {
+  const da=footprint(a),db=footprint(b);
+  if(Math.abs(sa.y-sb.y)>(da.height+db.height)*.5) return null;
+  const delta=[sb.x-sa.x,sb.z-sa.z];
+  const axes=[forward(sa.yaw),right(sa.yaw),forward(sb.yaw),right(sb.yaw)];
+  let minOverlap=Infinity,bestAxis=null;
+  for(const axis of axes){
+    const overlap=projectionRadius(da,sa.yaw,axis)+projectionRadius(db,sb.yaw,axis)-Math.abs(dot(delta,axis));
+    if(overlap<=EPSILON)return null;
+    if(overlap<minOverlap){minOverlap=overlap;bestAxis=dot(delta,axis)>=0?axis:[-axis[0],-axis[1]];}
+  }
+  return {normal:bestAxis,penetration:minOverlap,shapeA:da,shapeB:db};
+}
+
+function supportRadius(shape,yaw,axis) {
+  return projectionRadius(shape,yaw,axis);
+}
+function setVelocityFrame(car) {
+  const f=forward(car.yaw||0),r=right(car.yaw||0);
+  car.forwardSpeed=car.vx*f[0]+car.vz*f[1];
+  car.sideSpeed=car.vx*r[0]+car.vz*r[1];
+  car.speedKmh=Math.hypot(car.vx,car.vz)*3.6;
+}
+
+function applyContact(a,b,sa,sb,contact,dtRemaining) {
+  const n=contact.normal,invA=1/Math.max(1,a.spec?.mass||1500),invB=1/Math.max(1,b.spec?.mass||1500),invSum=invA+invB;
+  const correction=Math.max(contact.penetration-POSITION_SLOP,0)*POSITION_CORRECTION/invSum;
+  a.x-=n[0]*correction*invA;a.z-=n[1]*correction*invA;
+  b.x+=n[0]*correction*invB;b.z+=n[1]*correction*invB;
+
+  const relative=[(b.vx||0)-(a.vx||0),(b.vz||0)-(a.vz||0)];
+  const normalSpeed=dot(relative,n);
+  let normalImpulse=0;
+  if(normalSpeed<0){
+    normalImpulse=-(1+RESTITUTION)*normalSpeed/invSum;
+    a.vx-=n[0]*normalImpulse*invA;a.vz-=n[1]*normalImpulse*invA;
+    b.vx+=n[0]*normalImpulse*invB;b.vz+=n[1]*normalImpulse*invB;
+
+    const tangent=[-n[1],n[0]];
+    const afterRelative=[b.vx-a.vx,b.vz-a.vz];
+    const tangentSpeed=dot(afterRelative,tangent);
+    const jt=clamp(-tangentSpeed/invSum,-normalImpulse*FRICTION,normalImpulse*FRICTION);
+    a.vx-=tangent[0]*jt*invA;a.vz-=tangent[1]*jt*invA;
+    b.vx+=tangent[0]*jt*invB;b.vz+=tangent[1]*jt*invB;
+
+    // Approximate the impulse lever arm at the midpoint of the two facing edges.
+    // The resulting angular velocity is integrated by Car.update on subsequent frames.
+    const ra=supportRadius(contact.shapeA,sa.yaw,n);
+    const rb=supportRadius(contact.shapeB,sb.yaw,n);
+    const px=(sa.x+n[0]*ra+sb.x-n[0]*rb)*.5;
+    const pz=(sa.z+n[1]*ra+sb.z-n[1]*rb)*.5;
+    const rA=[px-sa.x,pz-sa.z],rB=[px-sb.x,pz-sb.z];
+    const impulseA=[-n[0]*normalImpulse,-n[1]*normalImpulse];
+    const impulseB=[n[0]*normalImpulse,n[1]*normalImpulse];
+    const inertiaA=Math.max(1,(a.spec?.mass||1500)*(contact.shapeA.halfLength**2+contact.shapeA.halfWidth**2)/3);
+    const inertiaB=Math.max(1,(b.spec?.mass||1500)*(contact.shapeB.halfLength**2+contact.shapeB.halfWidth**2)/3);
+    a.collisionYawRate=(a.collisionYawRate||0)+clamp(cross2(rA,impulseA)/inertiaA,-1.2,1.2);
+    b.collisionYawRate=(b.collisionYawRate||0)+clamp(cross2(rB,impulseB)/inertiaB,-1.2,1.2);
+  }
+
+  const impact=Math.max(0,-normalSpeed);
+  if(impact>.15){
+    for(const car of [a,b]){
+      car.collisionImpulse=Math.max(car.collisionImpulse||0,impact);
+      car.collisionTimer=.24;
+    }
+  }
+
+  // Re-integrate only the remainder of this frame from the first swept contact.
+  if(dtRemaining>0){
+    a.x+=a.vx*dtRemaining;a.z+=a.vz*dtRemaining;
+    b.x+=b.vx*dtRemaining;b.z+=b.vz*dtRemaining;
+    a.yaw=(a.yaw||0)+(a.collisionYawRate||0)*dtRemaining;
+    b.yaw=(b.yaw||0)+(b.collisionYawRate||0)*dtRemaining;
+  }
+  setVelocityFrame(a);setVelocityFrame(b);
+}
+
+class VehicleCollisionSystem {
+  constructor({maxSweepDistance=.65,maxSweepSteps=MAX_SWEEP_STEPS}={}) {
+    this.maxSweepDistance=maxSweepDistance;
+    this.maxSweepSteps=maxSweepSteps;
+    this.previous=new WeakMap();
+    this.lastStats={pairsTested:0,contacts:0,sweepSteps:0};
+  }
+
+  resolve(cars,dt=0,world=null) {
+    const active=(cars||[]).filter(car=>car&&Number.isFinite(car.x)&&Number.isFinite(car.z)&&car.spec);
+    const current=new Map(active.map(car=>[car,stateOf(car)]));
+    let pairsTested=0,contacts=0,sweepSteps=0;
+    dt=Math.max(0,Math.min(.04,dt||0));
+
+    // At most 25 cars are active today (300 pairs), so deterministic pair
+    // iteration is cheaper and simpler than maintaining another spatial index.
+    for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length;j++){
+      const a=active[i],b=active[j],endA=current.get(a),endB=current.get(b);
+      const startA=this.previous.get(a)||endA,startB=this.previous.get(b)||endB;
+      const travel=Math.max(Math.hypot(endA.x-startA.x,endA.z-startA.z),Math.hypot(endB.x-startB.x,endB.z-startB.z));
+      const steps=clamp(Math.ceil(travel/this.maxSweepDistance),1,this.maxSweepSteps);
+      sweepSteps+=steps;pairsTested++;
+      let hit=null,hitA=null,hitB=null,hitT=1;
+      for(let step=0;step<=steps;step++){
+        const t=step/steps,sa=stateAt(startA,endA,t),sb=stateAt(startB,endB,t);
+        const contact=vehicleFootprintContact(a,sa,b,sb);
+        if(contact){hit=contact;hitA=sa;hitB=sb;hitT=t;break;}
+      }
+      if(!hit)continue;
+      a.x=hitA.x;a.z=hitA.z;a.y=hitA.y;a.yaw=hitA.yaw;
+      b.x=hitB.x;b.z=hitB.z;b.y=hitB.y;b.yaw=hitB.yaw;
+      applyContact(a,b,hitA,hitB,hit,dt*(1-hitT));
+      current.set(a,stateOf(a));current.set(b,stateOf(b));
+      contacts++;
+    }
+    // Dynamic impulses can push a vehicle into a static prop. Re-run the existing
+    // world solver after pair contacts so both collision systems remain compatible.
+    for(const car of active){
+      if(world?.resolveVehicleCollision){
+        const staticHit=world.resolveVehicleCollision(car.x,car.z,car.vx||0,car.vz||0,1.72);
+        if(staticHit?.hit){
+          car.x=staticHit.x;car.z=staticHit.z;car.vx=staticHit.vx;car.vz=staticHit.vz;
+          car.collisionImpulse=Math.max(car.collisionImpulse||0,staticHit.impact||0);
+          car.collisionTimer=.22;setVelocityFrame(car);
+        }
+      }
+      this.previous.set(car,stateOf(car));
+    }
+    this.lastStats={pairsTested,contacts,sweepSteps};
+    return this.lastStats;
+  }
+
+  forget(car) { if(car)this.previous.delete?.(car); }
+  reset() { this.previous=new WeakMap();this.lastStats={pairsTested:0,contacts:0,sweepSteps:0}; }
+}
+module.exports.vehicleFootprintContact = vehicleFootprintContact;
+module.exports.VehicleCollisionSystem = VehicleCollisionSystem;
 
 };
 __factories["src/vehicles/vehicle-geometry.js"] = function(module, exports, __require) {

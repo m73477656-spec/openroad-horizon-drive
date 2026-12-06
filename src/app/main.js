@@ -11,6 +11,7 @@ import { damp } from '../core/math.js';
 import { applyMouseLookDelta } from '../input/mouse-look.js';
 import { UI } from '../ui/ui.js';
 import { getChunkUploadBudget } from '../world/upload-budget.js';
+import { VehicleCollisionSystem } from '../vehicles/vehicle-collision-system.js';
 
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Asset cache unavailable:',error));
 
@@ -43,6 +44,7 @@ const spawn=world.spawnPoint();
 let car=new Car(selectedSpec,visualFor(gl,selectedSpec),spawn.x,spawn.z);
 car.y=spawn.y;
 const traffic=new TrafficManager(gl,{maxAgents:14});
+const vehicleCollisions=new VehicleCollisionSystem();
 world.update(car.x,car.z,car.yaw,car.speedKmh);
 
 let started=false,paused=false,garageWasPause=false,cameraMode=0,loadingFrames=0;
@@ -138,7 +140,7 @@ function chooseCar(index){
  car=next;ui.setCar(car);ui.toast(`${spec.name} · ГОТОВ К СТАРТУ`);
 }
 ui.setCar(car);
-ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
+ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();vehicleCollisions.reset();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
 ui.onWeatherChange=(weatherId)=>{world.setWeather(weatherId);ui.toast(`ПОГОДА: ${WEATHER_TYPES.find(w=>w.id===weatherId)?.name||'ЯСНО'}`);};
 ui.onConfirm=chooseCar;
 ui.onClose=()=>{if(!started)return;paused=false;ui.hidePause();garageWasPause=false;requestGamePointerLock();};
@@ -147,7 +149,7 @@ ui.bindActions({
  onPause:()=>{togglePause();},
  onResume:()=>{paused=false;ui.hidePause();requestGamePointerLock();},
  onGarage:()=>{garageWasPause=paused;paused=true;releaseCameraMouse();ui.openGarage();syncPointerCursor();},
- onMenu:()=>{started=false;paused=false;traffic.invalidate();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=0;car.wheelCompression=[0,0,0,0];car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
+ onMenu:()=>{started=false;paused=false;traffic.invalidate();vehicleCollisions.reset();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=0;car.wheelCompression=[0,0,0,0];car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
 });
 
 function togglePause(){
@@ -200,7 +202,7 @@ function frameLoop(now){
  if(input.consume('freeLook')){if(freeLookActive)exitFreeLook();else if(started&&!paused&&!ui.garageOpen)requestCameraMouse();}
  if(input.consume('pause'))togglePause();
  if(input.consume('camera'))swapCamera();
- if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
+ if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.collisionYawRate=0;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
  if(input.consume('weather'))setWeather();
  input.decayMouseSteer(dt);const controls=input.read({includeMouse:!freeLookActive});
  // Free-look is a stable toggle: do not silently leave it after an idle timeout.
@@ -217,7 +219,7 @@ function frameLoop(now){
  // by vehicle physics, AI traffic and every rendering pass in this frame.
  world.updateEnvironment(simulating?dt:paused?dt*.15:dt*.35);
  const environment=world.environment();
- if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);}
+ if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);vehicleCollisions.resolve([car,...traffic.agents.map(agent=>agent.car)],dt,world);}
  updateCamera(dt);
  // Stream priority and stale-sector retention follow the actual camera view,
  // including Tab free-look, rather than the car body heading alone.
@@ -241,5 +243,5 @@ function frameLoop(now){
 }
 requestAnimationFrame(frameLoop);
 
-window.addEventListener('beforeunload',()=>{input.dispose();traffic.dispose();effects.dispose();world.dispose();renderer.dispose();audio.dispose();});
+window.addEventListener('beforeunload',()=>{input.dispose();traffic.dispose();vehicleCollisions.reset();effects.dispose();world.dispose();renderer.dispose();audio.dispose();});
 window.addEventListener('error',e=>{console.error(e.error||e.message);const label=document.getElementById('world-status');if(label)label.textContent='ОШИБКА РЕНДЕРА';});
