@@ -219,7 +219,7 @@ function frameLoop(now){
  // by vehicle physics, AI traffic and every rendering pass in this frame.
  world.updateEnvironment(simulating?dt:paused?dt*.15:dt*.35);
  const environment=world.environment();
- if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);vehicleCollisions.resolve([car,...traffic.agents.map(agent=>agent.car)],dt);}
+ if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);vehicleCollisions.resolve([car,...traffic.agents.map(agent=>agent.car)],dt,world);}
  updateCamera(dt);
  // Stream priority and stale-sector retention follow the actual camera view,
  // including Tab free-look, rather than the car body heading alone.
