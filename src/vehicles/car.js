@@ -359,7 +359,7 @@ export class Car {
   }
   reset(world) {
     this.x = 0; this.z = 0; this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015; this.yaw = 0;
-    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
+    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.collisionYawRate = 0; this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeGravityAcceleration=0;this.availableTraction=0;
   }
   update(dt,input,world,frameEnvironment=null){
