@@ -18,27 +18,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: RED check — shared vehicle environment
-        id: physics_red
-        continue-on-error: true
-        run: node ./scripts/checks/vehicles/slope-traction-test.mjs
-      - name: RED check — cached frustum basis
-        id: culling_red
-        continue-on-error: true
-        run: node ./scripts/checks/streaming/visibility-retention-smoke-test.mjs
-      - name: RED check — WebGL vertex array reuse
-        id: vao_red
-        continue-on-error: true
-        run: node ./scripts/checks/rendering/render-smoke-test.mjs
-      - name: Confirm regression tests fail before implementation
-        env:
-          PHYSICS_OUTCOME: ${{ steps.physics_red.outcome }}
-          CULLING_OUTCOME: ${{ steps.culling_red.outcome }}
-          VAO_OUTCOME: ${{ steps.vao_red.outcome }}
-        run: |
-          test "$PHYSICS_OUTCOME" = failure
-          test "$CULLING_OUTCOME" = failure
-          test "$VAO_OUTCOME" = failure
       - name: Run complete regression suite
         run: npm run check
       - name: Build standalone game
