@@ -16,7 +16,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length, 1, 'all game code should live in one inline script');
 new vm.Script(scripts[0][1], { filename: 'OPENROAD-inline.js' });
 assert.ok(scripts[0][1].includes("__require('src/app/main.js')"), 'inline bundle should boot the game entry point');
-assert.ok(scripts[0][1].includes("location.protocol==='file:'"), 'the world should have a file URL fallback');
+assert.ok(scripts[0][1].includes('const inlineWorkerSource=globalThis.__OPENROAD_CHUNK_WORKER_SOURCE__')&&scripts[0][1].includes('const useInlineWorker=typeof inlineWorkerSource===\'string\'')&&scripts[0][1].includes('if(useInlineWorker){'),'standalone builds should use their embedded worker on hosted URLs as well as file URLs');
 assert.ok(scripts[0][1].includes('__OPENROAD_CHUNK_WORKER_SOURCE__')&&scripts[0][1].includes('new Blob([inlineWorkerSource]'),'standalone file pages should embed a background chunk worker instead of blocking the UI thread');
 assert.ok(scripts[0][1].includes('__OPENROAD_CLOUD_TEXTURE_URL__')&&scripts[0][1].includes('data:image/webp;base64,'),'the high-resolution sky cloud atlas should be embedded without a runtime network request');
 assert.ok(scripts[0][1].includes('world.processUploads(meshUploadBudget,byteUploadBudget)'),'GPU upload budget must scale with vehicle speed and use a per-frame byte cap');
