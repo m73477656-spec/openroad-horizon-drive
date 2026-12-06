@@ -206,7 +206,7 @@ function frameLoop(now){
  // Free-look is a stable toggle: do not silently leave it after an idle timeout.
  // The previous timeout returned mouse deltas to steering without user input,
  // which felt like an axis inversion when the driver moved the mouse again.
- if(started&&!paused&&!ui.garageOpen){car.update(dt,controls,world);traffic.update(dt,car,world);world.updateEnvironment(dt);}
+ if(started&&!paused&&!ui.garageOpen){const physicsEnvironment=world.environment();car.update(dt,controls,world,physicsEnvironment);traffic.update(dt,car,world,physicsEnvironment);world.updateEnvironment(dt);}
  else if(!paused){
   // Keep the selected showcase car parked while the player chooses a map or vehicle.
   // The world, sky and weather continue animating behind the menu.
