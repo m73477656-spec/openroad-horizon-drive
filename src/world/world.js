@@ -1812,11 +1812,17 @@ export class World {
     }
     this.pendingJobs.sort((a,b)=>a.priority-b.priority);
   }
-  _flushStaleChunks(){
+  _flushStaleChunks(maxDeletes=2){
+    // Releasing many sectors in one frame can issue dozens of WebGL buffer/VAO
+    // deletes at a road seam. Drain a small batch each frame; invisible stale
+    // geometry stays out of the render list and is reclaimed immediately after.
+    let deleted=0;
     for(const [key,chunk] of this._staleChunks){
+      if(deleted>=Math.max(1,maxDeletes))break;
       if(this._isWithinRenderRetention(key,chunk))continue;
-      this._removeCollisionChunk(key);this._deleteChunk(chunk);this.chunks.delete(key);this._staleChunks.delete(key);
+      this._removeCollisionChunk(key);this._deleteChunk(chunk);this.chunks.delete(key);this._staleChunks.delete(key);deleted++;
     }
+    return deleted;
   }
   spawnPoint(){let x=CHUNK_SIZE*.5,z=CHUNK_SIZE*.5;for(let i=0;i<8;i++){const nx=roadCenterX(z,0,this.mapSeed),nz=roadCenterZ(nx,0,this.mapSeed);if(Math.hypot(nx-x,nz-z)<.01){x=nx;z=nz;break;}x=nx;z=nz;}return {x,z,y:this.surfaceHeightAt(x,z,0)-.015,yaw:0};}
   _onWorkerMessage(slot,data){
@@ -1852,7 +1858,9 @@ export class World {
   }
   _dispatchWorkerJobs(){
     if(!this.workerEnabled)return;
-    this._refreshPendingJobPriorities();
+    // update() refreshes priorities once per frame before dispatch. Worker
+    // callbacks and upload processing reuse that sorted queue instead of sorting
+    // the same jobs again several times during a single animation frame.
     for(const slot of this.workerPool){
       if(slot.busy)continue;
       let job=null;
@@ -1905,7 +1913,6 @@ export class World {
     }else if(!existing)console.error(`Chunk ${key} could not fit the GPU geometry budget even at lowest detail.`,reason);
   }
   processUploads(maxMeshes=3,maxBytes=8*1024*1024){
-    this._refreshPendingJobPriorities();
     // Recompute distances every frame: worker results may have completed before
     // the player crossed a chunk boundary, so their arrival-time distance is stale.
     for(const data of this.completedUploads)data.distance=this._chunkDistance(data.key);
@@ -1969,9 +1976,7 @@ export class World {
       if(pending.index===parts.length&&!pending.committed){
         const old=this.chunks.get(pending.data.key);if(old&&old!==pending.chunk){this._removeCollisionChunk(pending.data.key);this._deleteChunk(old);}
         pending.chunk._stale=false;pending.chunk._upgradePending=false;pending.chunk._lod=pending.lod??0;this.chunks.set(pending.data.key,pending.chunk);this._staleChunks.delete(pending.data.key);this._addCollisionChunk(pending.data.key,pending.chunk);pending.committed=true;committed++;
-        // Old geometry is retained until the complete replacement (including all
-        // decorative layers) is committed to the active chunk map.
-        this._flushStaleChunks();
+        // Stale-sector reclamation is time-sliced once per world update.
       }
       if(pending.index>=parts.length)this.uploadQueue.shift();
     }
