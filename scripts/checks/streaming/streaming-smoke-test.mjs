@@ -151,5 +151,23 @@ try{
  failingWorld.dispose();
  const worldSource=await (await import('node:fs/promises')).readFile(new URL('../../../src/world/world.js',import.meta.url),'utf8');
  assert.ok(worldSource.includes('if(pending.index===parts.length&&!pending.committed)'),'chunk publication must wait until all render-layer uploads complete');
- console.log('Streaming continuity smoke test passed:',{simulatedSeconds:30,speedKmh:200,chunkTransitions:transitions,desiredChunks:world.desiredChunks.size,residentChunks:world.chunks.size,staleBuffer:world._staleChunks.size,near3x3Ready:true,nearestUploadsFirst:true,staleChunksRemainDrawable:visibleRetained});
+ // Stale sector GPU resources are released in bounded batches to avoid
+// issuing dozens of WebGL deletes in a single frame during chunk handoffs.
+const releaseWorld=new World(gl);
+const released=[];
+releaseWorld._isWithinRenderRetention=()=>false;
+releaseWorld._deleteChunk=chunk=>released.push(chunk.id);
+for(let index=0;index<5;index++){
+ const key=`stale-${index}`,chunk={id:index};
+ releaseWorld.chunks.set(key,chunk);releaseWorld._staleChunks.set(key,chunk);
+}
+assert.equal(releaseWorld._flushStaleChunks(),2,'one flush must release no more than two stale chunks');
+assert.equal(released.length,2);
+assert.equal(releaseWorld._staleChunks.size,3,'remaining stale chunks must be retained for later frames');
+assert.equal(releaseWorld._flushStaleChunks(),2);
+assert.equal(releaseWorld._flushStaleChunks(),1);
+assert.equal(releaseWorld._staleChunks.size,0,'all stale chunks must eventually be released');
+releaseWorld.dispose();
+
+console.log('Streaming continuity smoke test passed:',{simulatedSeconds:30,speedKmh:200,chunkTransitions:transitions,desiredChunks:world.desiredChunks.size,residentChunks:world.chunks.size,staleBuffer:world._staleChunks.size,near3x3Ready:true,nearestUploadsFirst:true,staleChunksRemainDrawable:visibleRetained});
 }finally{world.dispose();}

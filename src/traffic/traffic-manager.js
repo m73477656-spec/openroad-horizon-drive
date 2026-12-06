@@ -21,12 +21,16 @@ function distanceBetween(a, b) {
  * rendering. It deliberately delegates all car physics to Car.update().
  */
 export class TrafficManager {
-  constructor(gl, { maxAgents = 14, networkRange = 540, rebuildDistance = 190, spawnMinDistance = 100, spawnMaxDistance = 390, seed = 0x0a71c, carFactory = null } = {}) {
+  constructor(gl, { maxAgents = 14, networkRange = 540, rebuildDistance = null, spawnMinDistance = 100, spawnMaxDistance = 390, seed = 0x0a71c, carFactory = null } = {}) {
     this.gl = gl;
     this.carFactory = carFactory || ((spec, x, z) => new Car(spec, visualFor(this.gl, spec), x, z));
     this.maxAgents = Math.max(0, Math.min(24, Math.floor(maxAgents)));
     this.networkRange = networkRange;
-    this.rebuildDistance = rebuildDistance;
+    // Rebuilding the road graph is CPU-heavy and synchronous. Keep the 540 m
+    // graph coverage, but refresh at roughly two thirds of its radius rather than
+    // every 190 m. Agents remain inside the old graph until the replacement exists.
+    this.rebuildDistance = Number.isFinite(rebuildDistance)&&rebuildDistance>0
+      ? rebuildDistance : Math.min(360,Math.max(120,networkRange*.67));
     this.spawnMinDistance = spawnMinDistance;
     this.spawnMaxDistance = spawnMaxDistance;
     this.seed = seed >>> 0;

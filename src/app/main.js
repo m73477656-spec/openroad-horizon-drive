@@ -10,6 +10,7 @@ import { AudioEngine } from '../core/audio.js';
 import { damp } from '../core/math.js';
 import { applyMouseLookDelta } from '../input/mouse-look.js';
 import { UI } from '../ui/ui.js';
+import { getChunkUploadBudget } from '../world/upload-budget.js';
 
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Asset cache unavailable:',error));
 
@@ -195,7 +196,6 @@ function updateCamera(dt){
 function frameLoop(now){
  if(webglContextLost){requestAnimationFrame(frameLoop);return;}
  const dt=Math.min(.04,(now-lastTime)/1000||.016);lastTime=now;frame++;
- const meshUploadBudget=Math.min(6,3+Math.ceil(car.speedKmh/80)),byteUploadBudget=Math.min(10,4+Math.max(0,car.speedKmh)/120)*1024*1024;
  if(input.consume('garage')){if(ui.garageOpen){ui.closeGarage();}else{garageWasPause=false;paused=true;releaseCameraMouse();ui.openGarage();syncPointerCursor();}}
  if(input.consume('freeLook')){if(freeLookActive)exitFreeLook();else if(started&&!paused&&!ui.garageOpen)requestCameraMouse();}
  if(input.consume('pause'))togglePause();
@@ -207,6 +207,7 @@ function frameLoop(now){
  // The previous timeout returned mouse deltas to steering without user input,
  // which felt like an axis inversion when the driver moved the mouse again.
  const simulating=started&&!paused&&!ui.garageOpen;
+ const uploadBudget=getChunkUploadBudget(car.speedKmh,simulating,dt*1000);
  if(!simulating&&!paused){
   // Keep the selected showcase car parked while the player chooses a map or vehicle.
   // The world, sky and weather continue animating behind the menu.
@@ -225,7 +226,7 @@ function frameLoop(now){
  // Process only after the newest camera/frustum has been supplied to the stream manager.
  // This prevents uploading chunks that have already left the view and keeps eviction
  // decisions on exactly the same frame basis as the renderer.
- world.processUploads(meshUploadBudget,byteUploadBudget);renderer.textureBank.processUploads(1);
+ world.processUploads(uploadBudget.maxMeshes,uploadBudget.maxBytes);renderer.textureBank.processUploads(1);
  renderer.begin(camera,environment,dt,car);
  renderer.renderWorld(world,car);
  renderer.drawSky(camera,environment.sky);

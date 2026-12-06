@@ -152,5 +152,29 @@ for (const agent of realManager.agents) {
 }
 realManager.dispose();
 
+
+// Road-network rebuilds are a synchronous CPU workload. The manager should
+// reuse its existing graph until the configured refresh distance is reached.
+let roadFeatureBuilds=0;
+const cadenceWorld={
+  mapSeed:91,
+  mapRoadFeatures(x,z,range){
+    roadFeatureBuilds++;
+    return [{type:'primary',points:[[x-range,z],[x+range,z]]}];
+  },
+  roadInfoAt(){return {heightOffset:0};}
+};
+const cadenceManager=new TrafficManager(null,{maxAgents:0,networkRange:540});
+const cadencePlayer={x:0,z:0};
+cadenceManager.update(1/60,cadencePlayer,cadenceWorld);
+assert.equal(roadFeatureBuilds,1,'traffic road graph must build on first update');
+assert.equal(cadenceManager.rebuildDistance,360,'default road graph refresh distance must retain a 360 m safety margin');
+cadencePlayer.x=200;cadenceManager.update(1/60,cadencePlayer,cadenceWorld);
+cadencePlayer.x=359.9;cadenceManager.update(1/60,cadencePlayer,cadenceWorld);
+assert.equal(roadFeatureBuilds,1,'road graph must not rebuild on every short movement interval');
+cadencePlayer.x=360.1;cadenceManager.update(1/60,cadencePlayer,cadenceWorld);
+assert.equal(roadFeatureBuilds,2,'road graph must refresh after the larger movement threshold');
+cadenceManager.dispose();
+
 console.log(`Traffic AI checks passed: synthetic graph ${stats.nodes} nodes/${stats.edges} edges; ${MAPS.length} maps verified; flat-road and generated-world AI simulations passed.`);
 
