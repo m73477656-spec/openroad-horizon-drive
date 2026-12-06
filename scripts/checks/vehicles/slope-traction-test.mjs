@@ -69,6 +69,28 @@ for (let frame = 0; frame < 120; frame++) {
 assert.ok(mildCar.forwardSpeed > 3, 'a drivable road grade must remain climbable');
 assert.ok(mildCar.slopeAngle > 0, 'mild incline must be exposed to vehicle telemetry');
 
+const cachedGripControls = { throttle: 0.8, brake: 0, steer: 0.1, handbrake: false, boost: false };
+let legacyEnvironmentCalls = 0;
+const cachedGripWorld = {
+  heightAt: () => 12,
+  surfaceHeightAt: () => 12,
+  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1, rolling: 0.08, speed: 1 }),
+  surfaceAt: () => 'asphalt',
+  environment: () => { legacyEnvironmentCalls++; return { grip: 0.66 }; },
+  resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
+};
+const legacyGripCar = new Car(vehicleSpec, null, 0, 0);
+legacyGripCar.update(1 / 60, cachedGripControls, cachedGripWorld);
+assert.equal(legacyEnvironmentCalls, 1, 'legacy vehicle update should obtain its weather grip from the world');
+legacyEnvironmentCalls = 0;
+const sharedEnvironment = { grip: 0.66 };
+const cachedGripCar = new Car(vehicleSpec, null, 0, 0);
+cachedGripCar.update(1 / 60, cachedGripControls, cachedGripWorld, sharedEnvironment);
+assert.equal(legacyEnvironmentCalls, 0, 'vehicle update must reuse a supplied frame environment');
+for (const field of ['x', 'z', 'y', 'yaw', 'vx', 'vz', 'forwardSpeed', 'sideSpeed', 'availableTraction', 'speedKmh']) {
+  assert.equal(cachedGripCar[field], legacyGripCar[field], `cached environment must preserve physics field ${field}`);
+}
+
 console.log('Slope-aware vehicle physics test passed:', {
   flatGrade: flat.grade,
   uphillGrade: uphill.grade,
