@@ -18,10 +18,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Build standalone game before checks
+        run: npm run build
       - name: Run complete regression suite
         run: npm run check
-      - name: Build standalone game
-        run: npm run build
       - name: Verify generated standalone game
         run: |
           node ./scripts/checks/integration/index-smoke-test.mjs
