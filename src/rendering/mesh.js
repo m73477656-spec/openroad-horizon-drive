@@ -109,4 +109,4 @@ export function uploadMeshData(gl,data,usage=gl.STATIC_DRAW){
   }
 }
 
-export function deleteMesh(gl,m){if(!m)return;for(const key of ['position','normal','color','uv','material'])if(m[key]){gl.deleteBuffer(m[key]);m[key]=null;}}
+export function deleteMesh(gl,m){if(!m)return;if(m._rendererVao){gl.deleteVertexArray?.(m._rendererVao);m._rendererVao=null;m._rendererVaoProgram=null;}for(const key of ['position','normal','color','uv','material'])if(m[key]){gl.deleteBuffer(m[key]);m[key]=null;}}
