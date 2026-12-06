@@ -1682,19 +1682,20 @@ export class World {
     this.gl=gl;this.chunks=new Map();this.collisionGrid=new Map();this.collisionChunkKeys=new Map();this.collisionChunkMaxRadius=new Map();this.maxCollisionRadius=0;this.center=[999999,999999];this.biome='plains';
     this.weather='clear';this.weatherTimer=0;this.timeOfDay=.34;this.discovery=0;this.map=MAPS[0];this.mapSeed=this.map.seed;
     this.environmentResult={lightDirection:[0,0,0],sunPower:.16,lightning:0,headlightPower:0,fog:[0,0,0],fogNear:150,fogFar:1000,wetness:0,grip:1,precipitation:'none',wind:.35,cloudShadow:.18,sky:{horizon:[.045,.075,.13],zenith:[.015,.035,.08],sunDirection:[0,1,0],cloudCover:.28,lightning:0,storm:0}};
-    // The standalone file:// build embeds a self-contained classic-worker bundle.
-    // This keeps expensive terrain/prop generation off the UI thread even when the
-    // browser blocks module Workers from file URLs. Hosted builds use the module worker.
+    // Standalone builds embed a self-contained classic-worker bundle. Prefer it
+    // whenever it is available (file:// and hosted single-file deployments alike),
+    // while source/dev builds without the bundle keep using the module worker.
     const fileMode=typeof location!=='undefined'&&location.protocol==='file:';
-    const inlineWorkerSource=fileMode?globalThis.__OPENROAD_CHUNK_WORKER_SOURCE__:null;
-    this.progressive=!!worker;this.workerEnabled=!!worker&&typeof Worker!=='undefined'&&(!fileMode||typeof inlineWorkerSource==='string');
+    const inlineWorkerSource=globalThis.__OPENROAD_CHUNK_WORKER_SOURCE__;
+    const useInlineWorker=typeof inlineWorkerSource==='string';
+    this.progressive=!!worker;this.workerEnabled=!!worker&&typeof Worker!=='undefined'&&(!fileMode||useInlineWorker);
     this.workerPool=[];this.pendingJobs=[];this.inFlightJobs=new Map();this.desiredChunkLods=new Map();this.lodFallbacks=new Map();this.completedUploads=[];this.uploadQueue=[];this.desiredChunks=new Set();this._staleChunks=new Map();this.streamRadius=4;this.streamPosition=[0,0];this.streamYaw=0;this.streamSpeedKmh=0;this.renderView=null;this.worldVersion=0;this.workerErrors=0;this.gpuGeometryBudgetBytes=CHUNK_GEOMETRY_BUDGET_BYTES;this.gpuGeometryBytes=0;this.failedUploads=0;
     if(this.workerEnabled){
       const count=Math.max(1,Math.min(3,workerCount||2));
       try{
         for(let i=0;i<count;i++){
           let instance,blobUrl=null;
-          if(fileMode){
+          if(useInlineWorker){
             blobUrl=URL.createObjectURL(new Blob([inlineWorkerSource],{type:'text/javascript'}));
             instance=new Worker(blobUrl,{name:`openroad-chunk-${i}`});
           }else{
