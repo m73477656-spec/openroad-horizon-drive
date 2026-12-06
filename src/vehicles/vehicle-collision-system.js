@@ -147,6 +147,7 @@ export class VehicleCollisionSystem {
       a.x=hitA.x;a.z=hitA.z;a.y=hitA.y;a.yaw=hitA.yaw;
       b.x=hitB.x;b.z=hitB.z;b.y=hitB.y;b.yaw=hitB.yaw;
       applyContact(a,b,hitA,hitB,hit,dt*(1-hitT));
+      current.set(a,stateOf(a));current.set(b,stateOf(b));
       contacts++;
     }
     for(const car of active)this.previous.set(car,stateOf(car));
