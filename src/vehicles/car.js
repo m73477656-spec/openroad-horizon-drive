@@ -36,6 +36,18 @@ export function carDesignFor(spec) {
   return CAR_DESIGNS[Math.abs(hash)%CAR_DESIGNS.length];
 }
 
+// Keep collision footprints aligned with the actual procedural body dimensions.
+export function vehicleCollisionDimensions(spec = {}) {
+  const design = carDesignFor(spec);
+  const shape = DESIGN_PROFILES[design] || DESIGN_PROFILES.coupe;
+  const variant = Math.max(0, Math.floor(spec.bodyVariant || 0));
+  return {
+    width: shape.width + (variant % 3) * .025,
+    length: shape.length + (variant % 4) * .055,
+    height: Math.max(1.35, shape.roof + .18),
+  };
+}
+
 function wheelMesh(gl, spec, design) {
   const b = new MeshBuilder(), radius = design === 'rally' ? .43 : .405, width = design === 'muscle' || design === 'drift' ? .34 : .29, segments = 24;
   const tire = [.025, .033, .041], sidewall = [.07, .08, .09], rim = spec.wheelColor ? hexColor(spec.wheelColor) : [.48, .54, .58];
@@ -340,7 +352,7 @@ export class Car {
     this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.wheelSpin = 0;
     this.steer = 0; this.rpm = .12; this.gear = 1; this.nitro = 100; this.boosting = false;
     this.driftPoints = 0; this.driftTimer = 0; this.bounce = 0; this.bounceVelocity = 0;
-    this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0;
+    this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
     this.pitch=0;this.roll=0;this.verticalVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeGravityAcceleration=0;this.availableTraction=0;
     this._parkedWheelMatrices=new Array(4);this._parkedWheelMatrixKeys=new Array(4).fill('');
@@ -412,6 +424,8 @@ export class Car {
     // Preserve the velocity vector in world space while the chassis rotates, then
     // project it into the new vehicle frame. This creates natural slip/yaw inertia.
     const velocityX=f0[0]*fwd+r0[0]*side,velocityZ=f0[1]*fwd+r0[1]*side;
+    yawRate=clamp(yawRate+this.collisionYawRate,-1.25,1.25);
+    this.collisionYawRate*=Math.exp(-3.0*dt);
     this.yaw+=yawRate*dt;
     const f=[Math.sin(this.yaw),-Math.cos(this.yaw)],r=[Math.cos(this.yaw),Math.sin(this.yaw)];
     fwd=velocityX*f[0]+velocityZ*f[1];side=velocityX*r[0]+velocityZ*r[1];

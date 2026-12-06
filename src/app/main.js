@@ -11,6 +11,7 @@ import { damp } from '../core/math.js';
 import { applyMouseLookDelta } from '../input/mouse-look.js';
 import { UI } from '../ui/ui.js';
 import { getChunkUploadBudget } from '../world/upload-budget.js';
+import { VehicleCollisionSystem } from '../vehicles/vehicle-collision-system.js';
 
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Asset cache unavailable:',error));
 
@@ -43,6 +44,7 @@ const spawn=world.spawnPoint();
 let car=new Car(selectedSpec,visualFor(gl,selectedSpec),spawn.x,spawn.z);
 car.y=spawn.y;
 const traffic=new TrafficManager(gl,{maxAgents:14});
+const vehicleCollisions=new VehicleCollisionSystem();
 world.update(car.x,car.z,car.yaw,car.speedKmh);
 
 let started=false,paused=false,garageWasPause=false,cameraMode=0,loadingFrames=0;
@@ -217,7 +219,7 @@ function frameLoop(now){
  // by vehicle physics, AI traffic and every rendering pass in this frame.
  world.updateEnvironment(simulating?dt:paused?dt*.15:dt*.35);
  const environment=world.environment();
- if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);}
+ if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);vehicleCollisions.resolve([car,...traffic.agents.map(agent=>agent.car)],dt);}
  updateCamera(dt);
  // Stream priority and stale-sector retention follow the actual camera view,
  // including Tab free-look, rather than the car body heading alone.
@@ -241,5 +243,5 @@ function frameLoop(now){
 }
 requestAnimationFrame(frameLoop);
 
-window.addEventListener('beforeunload',()=>{input.dispose();traffic.dispose();effects.dispose();world.dispose();renderer.dispose();audio.dispose();});
+window.addEventListener('beforeunload',()=>{input.dispose();traffic.dispose();vehicleCollisions.reset();effects.dispose();world.dispose();renderer.dispose();audio.dispose();});
 window.addEventListener('error',e=>{console.error(e.error||e.message);const label=document.getElementById('world-status');if(label)label.textContent='ОШИБКА РЕНДЕРА';});
