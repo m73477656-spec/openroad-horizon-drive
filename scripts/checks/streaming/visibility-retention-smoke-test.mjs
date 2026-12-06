@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { World, CHUNK_SIZE } from '../../../src/world/world.js';
 import { Renderer } from '../../../src/rendering/renderer.js';
+import { cameraFrustumBasis } from '../../../src/core/view-culling.js';
+
+const cacheProbeCamera = { position: [1, 2, 3], target: [4, 5, 6], fov: Math.PI / 3 };
+const cachedBasis = cameraFrustumBasis(cacheProbeCamera, 16 / 9);
+assert.equal(cameraFrustumBasis(cacheProbeCamera, 16 / 9), cachedBasis, 'unchanged camera frustum basis should be reused');
+cacheProbeCamera.target[0] += 0.01;
+assert.notEqual(cameraFrustumBasis(cacheProbeCamera, 16 / 9), cachedBasis, 'camera movement must invalidate the cached frustum basis');
 
 const gl = { deleteBuffer() {} };
 const world = new World(gl);
