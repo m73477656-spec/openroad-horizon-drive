@@ -1,0 +1,60 @@
+name: Import OPENROAD Horizon Drive source
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/import-source.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download and verify original archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            "https://b09819f9-ce06-4597-a122-06168ffeda71.sandbox.floot.app/_cdn/static/openroad-horizon-drive-v0.15.0-source.zip" \
+            --output /tmp/openroad-source.zip
+          printf '%s  %s\n' \
+            "58c24585012a4463dbb65045fda96cebf2d8d02db3bd56c4e4537b372b26c914" \
+            "/tmp/openroad-source.zip" | sha256sum --check -
+
+      - name: Extract all 67 project files into repository root
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          unzip -q /tmp/openroad-source.zip -d "$tmp"
+          source_dir="$tmp/OPENROAD_Horizon_Drive_v0_15_0"
+          count="$(find "$source_dir" -type f | wc -l | tr -d ' ')"
+          test "$count" = "67"
+          cp -R "$source_dir/." .
+          rm -rf "$tmp" /tmp/openroad-source.zip
+
+      - name: Commit imported project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "Import OPENROAD Horizon Drive v0.15.0 source files"
+          git push origin main
