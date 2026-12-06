@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { World } from '../../../src/world/world.js';
+
+const source = await readFile(new URL('../../../src/world/world.js', import.meta.url), 'utf8');
+assert.ok(source.includes('segmentIntersectsAabb') && source.includes('Liang–Barsky'), 'minimap route clipping must use Liang–Barsky');
+const world = new World({});
+world.setMap('alpine-crown');
+const spawn = world.spawnPoint();
+const routes = world.mapRoadFeatures(spawn.x, spawn.z, 1450);
+const mountain = routes.find(route => route.type === 'mountain');
+assert.ok(mountain && mountain.points.length > 2, 'mountain pass must remain visible inside the minimap view');
+for (const point of mountain.points) assert.ok(point.every(Number.isFinite), 'clipped route coordinates must be finite');
+const i = Math.max(1, Math.min(mountain.points.length - 2, Math.floor(mountain.points.length * .5)));
+const p = mountain.points[i], before = mountain.points[i - 1], after = mountain.points[i + 1];
+const yaw = Math.atan2(after[0] - before[0], -(after[1] - before[1]));
+const info = world.roadInfoAt(p[0], p[1], yaw);
+assert.equal(info.axis, 'mountain', 'visible minimap mountain route must match the drivable road query');
+assert.ok(info.distance < .5, 'visible mountain route must align with its physical centerline');
+world.dispose();
+console.log('Minimap smoke test passed:', { routeFeatures: routes.length, mountainPoints: mountain.points.length, clipping: 'Liang–Barsky' });
