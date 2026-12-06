@@ -140,7 +140,7 @@ function chooseCar(index){
  car=next;ui.setCar(car);ui.toast(`${spec.name} · ГОТОВ К СТАРТУ`);
 }
 ui.setCar(car);
-ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
+ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();vehicleCollisions.reset();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
 ui.onWeatherChange=(weatherId)=>{world.setWeather(weatherId);ui.toast(`ПОГОДА: ${WEATHER_TYPES.find(w=>w.id===weatherId)?.name||'ЯСНО'}`);};
 ui.onConfirm=chooseCar;
 ui.onClose=()=>{if(!started)return;paused=false;ui.hidePause();garageWasPause=false;requestGamePointerLock();};
@@ -149,7 +149,7 @@ ui.bindActions({
  onPause:()=>{togglePause();},
  onResume:()=>{paused=false;ui.hidePause();requestGamePointerLock();},
  onGarage:()=>{garageWasPause=paused;paused=true;releaseCameraMouse();ui.openGarage();syncPointerCursor();},
- onMenu:()=>{started=false;paused=false;traffic.invalidate();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=0;car.wheelCompression=[0,0,0,0];car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
+ onMenu:()=>{started=false;paused=false;traffic.invalidate();vehicleCollisions.reset();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=0;car.wheelCompression=[0,0,0,0];car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
 });
 
 function togglePause(){
@@ -202,7 +202,7 @@ function frameLoop(now){
  if(input.consume('freeLook')){if(freeLookActive)exitFreeLook();else if(started&&!paused&&!ui.garageOpen)requestCameraMouse();}
  if(input.consume('pause'))togglePause();
  if(input.consume('camera'))swapCamera();
- if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
+ if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.collisionYawRate=0;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
  if(input.consume('weather'))setWeather();
  input.decayMouseSteer(dt);const controls=input.read({includeMouse:!freeLookActive});
  // Free-look is a stable toggle: do not silently leave it after an idle timeout.
