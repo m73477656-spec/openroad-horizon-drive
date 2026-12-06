@@ -34,6 +34,11 @@ highA.z=-10;highB.z=0;
 const swept=sweep.resolve([highA,highB],1/30);
 assert.ok(swept.contacts>0,'swept checks should catch vehicles crossing between frame endpoints');
 
+const wallCar=car(0,0);
+const wallSystem=new VehicleCollisionSystem();
+wallSystem.resolve([wallCar],1/60,{resolveVehicleCollision:()=>({x:-2,z:0,vx:0,vz:0,hit:true,impact:4})});
+assert.equal(wallCar.x,-2,'static world contacts should be reconciled after dynamic vehicle contacts');
+
 const traffic=Array.from({length:24},(_,i)=>car(i*8,100,0));
 const player=car(0,0);
 const budget=new VehicleCollisionSystem().resolve([player,...traffic],1/60);
