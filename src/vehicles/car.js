@@ -350,12 +350,12 @@ export class Car {
     this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeGravityAcceleration=0;this.availableTraction=0;
   }
-  update(dt,input,world){
+  update(dt,input,world,frameEnvironment=null){
     dt=Math.min(dt,.04);
     const f0=[Math.sin(this.yaw),-Math.cos(this.yaw)],r0=[Math.cos(this.yaw),Math.sin(this.yaw)];
     let fwd=this.vx*f0[0]+this.vz*f0[1],side=this.vx*r0[0]+this.vz*r0[1];
     const speed=Math.abs(fwd),sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw),surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
-    const weatherGrip=world.environment?.().grip??1,road=surfaceInfo.type==='asphalt'||surfaceInfo.type==='shoulder';
+    const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1,road=surfaceInfo.type==='asphalt'||surfaceInfo.type==='shoulder';
     const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/9.7),.28,1.18);
     const slope=sampleVehicleSlope(world,this.x,this.z,this.yaw);
     // Road/tire grip ratings in the vehicle catalog are normalized around a

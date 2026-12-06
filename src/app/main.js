@@ -206,13 +206,17 @@ function frameLoop(now){
  // Free-look is a stable toggle: do not silently leave it after an idle timeout.
  // The previous timeout returned mouse deltas to steering without user input,
  // which felt like an axis inversion when the driver moved the mouse again.
- if(started&&!paused&&!ui.garageOpen){car.update(dt,controls,world);traffic.update(dt,car,world);world.updateEnvironment(dt);}
- else if(!paused){
+ const simulating=started&&!paused&&!ui.garageOpen;
+ if(!simulating&&!paused){
   // Keep the selected showcase car parked while the player chooses a map or vehicle.
   // The world, sky and weather continue animating behind the menu.
   car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.boosting=false;
-  world.updateEnvironment(dt*.35);
- }else world.updateEnvironment(dt*.15);
+ }
+ // Update time and weather first, then calculate one environment sample shared
+ // by vehicle physics, AI traffic and every rendering pass in this frame.
+ world.updateEnvironment(simulating?dt:paused?dt*.15:dt*.35);
+ const environment=world.environment();
+ if(simulating){car.update(dt,controls,world,environment);traffic.update(dt,car,world,environment);}
  updateCamera(dt);
  // Stream priority and stale-sector retention follow the actual camera view,
  // including Tab free-look, rather than the car body heading alone.
@@ -222,7 +226,6 @@ function frameLoop(now){
  // This prevents uploading chunks that have already left the view and keeps eviction
  // decisions on exactly the same frame basis as the renderer.
  world.processUploads(meshUploadBudget,byteUploadBudget);renderer.textureBank.processUploads(1);
- const environment=world.environment();
  renderer.begin(camera,environment,dt,car);
  renderer.renderWorld(world,car);
  renderer.drawSky(camera,environment.sky);

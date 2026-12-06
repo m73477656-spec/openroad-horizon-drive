@@ -248,12 +248,25 @@ export class Renderer {
 
  drawMesh(mesh,model=IDENTITY_MODEL,opts={}){
   if(!mesh)return;const gl=this.gl;
-  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.position);gl.enableVertexAttribArray(this.a.p);gl.vertexAttribPointer(this.a.p,3,gl.FLOAT,false,0,0);
-  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.normal);gl.enableVertexAttribArray(this.a.n);gl.vertexAttribPointer(this.a.n,3,gl.FLOAT,false,0,0);
-  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.color);gl.enableVertexAttribArray(this.a.c);gl.vertexAttribPointer(this.a.c,3,mesh.colorNormalized?gl.UNSIGNED_BYTE:gl.FLOAT,mesh.colorNormalized===true,0,0);
-  if(mesh.uv){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.uv);gl.enableVertexAttribArray(this.a.uv);gl.vertexAttribPointer(this.a.uv,2,gl.FLOAT,false,0,0);}
-  if(mesh.material){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.material);gl.enableVertexAttribArray(this.a.material);gl.vertexAttribPointer(this.a.material,4,gl.FLOAT,false,0,0);}
-  else{gl.disableVertexAttribArray(this.a.material);gl.vertexAttrib4f?.(this.a.material,0,0,0,0);}
+  const bindAttributes=()=>{
+   gl.bindBuffer(gl.ARRAY_BUFFER,mesh.position);gl.enableVertexAttribArray(this.a.p);gl.vertexAttribPointer(this.a.p,3,gl.FLOAT,false,0,0);
+   gl.bindBuffer(gl.ARRAY_BUFFER,mesh.normal);gl.enableVertexAttribArray(this.a.n);gl.vertexAttribPointer(this.a.n,3,gl.FLOAT,false,0,0);
+   gl.bindBuffer(gl.ARRAY_BUFFER,mesh.color);gl.enableVertexAttribArray(this.a.c);gl.vertexAttribPointer(this.a.c,3,mesh.colorNormalized?gl.UNSIGNED_BYTE:gl.FLOAT,mesh.colorNormalized===true,0,0);
+   if(mesh.uv){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.uv);gl.enableVertexAttribArray(this.a.uv);gl.vertexAttribPointer(this.a.uv,2,gl.FLOAT,false,0,0);}
+   if(mesh.material){gl.bindBuffer(gl.ARRAY_BUFFER,mesh.material);gl.enableVertexAttribArray(this.a.material);gl.vertexAttribPointer(this.a.material,4,gl.FLOAT,false,0,0);}
+   else gl.disableVertexAttribArray(this.a.material);
+  };
+  const canUseVao=typeof gl.createVertexArray==='function'&&typeof gl.bindVertexArray==='function';
+  if(canUseVao&&mesh._rendererVaoProgram!==this.program){
+   if(mesh._rendererVao)gl.deleteVertexArray?.(mesh._rendererVao);
+   mesh._rendererVao=null;mesh._rendererVaoProgram=null;
+  }
+  if(canUseVao&&!mesh._rendererVao){
+   const vao=gl.createVertexArray();
+   if(vao){gl.bindVertexArray(vao);bindAttributes();gl.bindVertexArray(null);mesh._rendererVao=vao;mesh._rendererVaoProgram=this.program;}
+  }
+  if(mesh._rendererVao){gl.bindVertexArray(mesh._rendererVao);if(!mesh.material)gl.vertexAttrib4f?.(this.a.material,0,0,0,0);}
+  else bindAttributes();
   gl.uniformMatrix4fv(this.u.model,false,model);
   const terrain=opts.terrain===true,material=opts.texture?this.textureBank.get(opts.texture):null;
   gl.uniform1f(this.u.terrainMode,terrain?1:0);gl.uniform1f(this.u.textureBlend,!terrain&&material?material.source.blend:0);gl.uniform1f(this.u.textureScale,material?material.source.scale:1);
@@ -271,6 +284,7 @@ export class Renderer {
   gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   gl.depthMask(true);
   if(skipShadow)gl.uniform1f(this.u.shadowStrength,this.activeShadowStrength);
+  if(mesh._rendererVao)gl.bindVertexArray(null);
  }
 
  begin(camera,environment,dt,car=null){const gl=this.gl;this.time+=dt;this.resize();if(camera.fov)this.projection=mat4Perspective(camera.fov,this.width/this.height,CAMERA_NEAR,CAMERA_FAR);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);this.view=mat4LookAt(camera.position,camera.target,[0,1,0]);this.vp=mat4Multiply(this.projection,this.view);this.currentSky=environment.sky;this.currentCamera=camera;this.currentFogFar=environment.fogFar||850;

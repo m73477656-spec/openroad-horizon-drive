@@ -1,0 +1,44 @@
+name: OPENROAD performance regression checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run complete regression suite
+        run: npm run check
+      - name: Build standalone game
+        run: npm run build
+      - name: Verify generated standalone game
+        run: |
+          node ./scripts/checks/integration/index-smoke-test.mjs
+          node ./scripts/checks/integration/release-audit-test.mjs
+      - name: Commit rebuilt standalone bundle
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "build: refresh standalone game bundle"
+            git push
+          fi
+      - name: Publish standalone game artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openroad-horizon-drive-standalone
+          path: index.html
+          if-no-files-found: error

@@ -7,9 +7,19 @@ function normalize3(x, y, z) {
   return [x / length, y / length, z / length];
 }
 
+const frustumBasisCache = new WeakMap();
+
 export function cameraFrustumBasis(camera, aspect = 1) {
   const position = camera?.position || [0, 0, 0];
   const target = camera?.target || [0, 0, -1];
+  const fov = Number.isFinite(camera?.fov) && camera.fov > 0 ? camera.fov : Math.PI / 3.15;
+  const aspectValue = Math.max(.01, Number(aspect) || 1);
+  const cached = camera && typeof camera === 'object' ? frustumBasisCache.get(camera) : null;
+  if (cached
+    && cached.positionX === position[0] && cached.positionY === position[1] && cached.positionZ === position[2]
+    && cached.targetX === target[0] && cached.targetY === target[1] && cached.targetZ === target[2]
+    && cached.fov === fov && cached.aspect === aspectValue) return cached.basis;
+
   const forward = normalize3(
     target[0] - position[0],
     target[1] - position[1],
@@ -29,16 +39,21 @@ export function cameraFrustumBasis(camera, aspect = 1) {
     right[2] * forward[0] - right[0] * forward[2],
     right[0] * forward[1] - right[1] * forward[0]
   ];
-  const fov = Number.isFinite(camera?.fov) && camera.fov > 0 ? camera.fov : Math.PI / 3.15;
   const tanVertical = Math.tan(fov * 0.5);
-  return {
+  const basis = {
     position,
     forward,
     right,
     up,
     tanVertical,
-    tanHorizontal: tanVertical * Math.max(.01, Number(aspect) || 1)
+    tanHorizontal: tanVertical * aspectValue
   };
+  if (camera && typeof camera === 'object') frustumBasisCache.set(camera, {
+    positionX: position[0], positionY: position[1], positionZ: position[2],
+    targetX: target[0], targetY: target[1], targetZ: target[2],
+    fov, aspect: aspectValue, basis
+  });
+  return basis;
 }
 
 export function isTerrainChunkInView(camera, aspect, far, chunkX, chunkZ, radius = 170, extra = 0, chunkSize = 240) {

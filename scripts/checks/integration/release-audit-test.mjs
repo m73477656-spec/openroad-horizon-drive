@@ -50,7 +50,7 @@ assert.ok(main.includes('ui.onClose=()=>{if(!started)return;paused=false;ui.hide
 assert.ok(main.includes('if(cameraMode===1){\n  camera.position[0]=desired[0];camera.position[1]=desired[1];camera.position[2]=desired[2];')&&main.includes('camera.target[i]=damp(camera.target[i],target[i],22,dt)'),'cockpit camera position must stay attached to the driver eye without translational damping');
 assert.ok(main.includes('if(startButton)startButton.disabled=false'),'start button must unlock on world ready');
 assert.ok(!main.includes('demoInput'),'gameplay source must not inject automatic demo driving inputs');
-assert.ok(/else if\(!paused\)\s*\{[\s\S]*?car\.vx=car\.vz=car\.forwardSpeed=car\.sideSpeed=0;car\.speedKmh=0;car\.wheelSpin=0;car\.steer=0;car\.pitch=car\.roll=0;car\.boosting=false;/.test(main),'showcase car and wheel animation must remain parked while the player chooses a vehicle or map');
+assert.ok(/if\(!simulating&&!paused\)\s*\{[\s\S]*?car\.vx=car\.vz=car\.forwardSpeed=car\.sideSpeed=0;car\.speedKmh=0;car\.wheelSpin=0;car\.steer=0;car\.pitch=car\.roll=0;car\.boosting=false;/.test(main),'showcase car and wheel animation must remain parked while the player chooses a vehicle or map');
 assert.ok(main.includes("updateViaCache:'none'"),'Service Worker script updates must bypass stale HTTP cache');
 const inputSource=await read(new URL('../../../src/input/input.js',import.meta.url),'utf8');
 assert.ok(inputSource.includes('freeLook:false')&&inputSource.includes("if(e.code==='Tab'){e.preventDefault();if(!e.repeat)this.actions.freeLook=true;return;}")&&inputSource.includes("onKeyUp(e){if(e.code==='Tab'){e.preventDefault();return;}"),'Tab must set and consume the freeLook action');
