@@ -123,7 +123,7 @@ export class VehicleCollisionSystem {
     this.lastStats={pairsTested:0,contacts:0,sweepSteps:0};
   }
 
-  resolve(cars,dt=0) {
+  resolve(cars,dt=0,world=null) {
     const active=(cars||[]).filter(car=>car&&Number.isFinite(car.x)&&Number.isFinite(car.z)&&car.spec);
     const current=new Map(active.map(car=>[car,stateOf(car)]));
     let pairsTested=0,contacts=0,sweepSteps=0;
@@ -150,7 +150,19 @@ export class VehicleCollisionSystem {
       current.set(a,stateOf(a));current.set(b,stateOf(b));
       contacts++;
     }
-    for(const car of active)this.previous.set(car,stateOf(car));
+    // Dynamic impulses can push a vehicle into a static prop. Re-run the existing
+    // world solver after pair contacts so both collision systems remain compatible.
+    for(const car of active){
+      if(world?.resolveVehicleCollision){
+        const staticHit=world.resolveVehicleCollision(car.x,car.z,car.vx||0,car.vz||0,1.72);
+        if(staticHit?.hit){
+          car.x=staticHit.x;car.z=staticHit.z;car.vx=staticHit.vx;car.vz=staticHit.vz;
+          car.collisionImpulse=Math.max(car.collisionImpulse||0,staticHit.impact||0);
+          car.collisionTimer=.22;setVelocityFrame(car);
+        }
+      }
+      this.previous.set(car,stateOf(car));
+    }
     this.lastStats={pairsTested,contacts,sweepSteps};
     return this.lastStats;
   }
