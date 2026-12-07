@@ -12,6 +12,45 @@ function clamp(value, min, max) {
 export const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
 export const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
+const DEG = Math.PI / 180;
+const CLIMB_LIMITS = Object.freeze({ awd: 28 * DEG, rwd: 23 * DEG, fwd: 21 * DEG, offroad: 32 * DEG });
+
+/** Maximum sustainable forward grade for the vehicle's tyre/drivetrain setup. */
+export function vehicleMaximumClimbAngle(spec = {}) {
+  const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const design = String(spec?.design || '').toLowerCase();
+  const description = `${design} ${spec?.type || ''} ${spec?.name || ''}`.toLowerCase();
+  const offroad = /offroad|off-road|rally|4x4|suv|внедорож|ралли/.test(description);
+  if (offroad && (layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4'))) return CLIMB_LIMITS.offroad;
+  if (layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')) return CLIMB_LIMITS.awd;
+  if (layout === 'FWD' || layout.includes('FRONT')) return CLIMB_LIMITS.fwd;
+  if (layout === 'RWD' || layout.includes('REAR')) return CLIMB_LIMITS.rwd;
+  return 22 * DEG;
+}
+
+/**
+ * Remove drive torque before the sustainable grade and cap momentum on an
+ * impossible powered climb. The envelope is independent of engine power/nitro:
+ * boost cannot manufacture tyre normal load or extra friction.
+ */
+export function vehicleUphillEnvelope(spec, uphillAngle) {
+  const angle = Number.isFinite(uphillAngle) ? Math.max(0, uphillAngle) : 0;
+  const maximumAngle = vehicleMaximumClimbAngle(spec);
+  const fadeStart = maximumAngle - 4 * DEG;
+  const t = clamp((angle - fadeStart) / (maximumAngle - fadeStart), 0, 1);
+  const smooth = t * t * (3 - 2 * t);
+  const excess = Math.max(0, angle - maximumAngle);
+  const maxUphillSpeed = excess > 0
+    ? Math.max(0.45, 2.2 - excess * 8)
+    : Infinity;
+  return {
+    maximumAngle,
+    driveFactor: 1 - smooth,
+    maxUphillSpeed,
+    excessAngle: excess
+  };
+}
+
 function sampleHeight(world, x, z, yaw) {
   let height;
   if (typeof world?.surfaceHeightAt === 'function') height = world.surfaceHeightAt(x, z, yaw);
