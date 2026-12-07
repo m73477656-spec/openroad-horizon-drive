@@ -389,6 +389,13 @@ export class Car {
     const driveDirection=throttle>0?1:(brake>0&&fwd<=.35?-1:(fwd<-.35?-1:1));
     const uphillAngle=Math.max(0,slope.angle*driveDirection);
     const climbEnvelope=vehicleUphillEnvelope(this.spec,uphillAngle);
+    // The full plane angle and its gravity vector also matter when the car is
+    // travelling diagonally across a face. Longitudinal-only grade checks let
+    // a vehicle bypass the climb ceiling by yawing across the slope.
+    const gradeEnvelope=vehicleUphillEnvelope(this.spec,slope.totalAngle);
+    const tangentGravity=Math.hypot(slope.gravityAcceleration,slope.lateralGravityAcceleration);
+    const uphillForward=tangentGravity>1e-4?-slope.gravityAcceleration/tangentGravity:0;
+    const uphillSide=tangentGravity>1e-4?-slope.lateralGravityAcceleration/tangentGravity:0;
     const driveSlope=driveDirection===1?slope:{...slope,grade:-slope.grade};
     const massFactor=1500/this.spec.mass;
     const driveTraction=clamp(.58+grip*.48,.62,1.08);
@@ -422,7 +429,7 @@ export class Car {
     this.effectiveGrip=grip;
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
-    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=climbEnvelope.driveFactor;
+    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=climbEnvelope.driveFactor;this.slopeSpeedLimit=gradeEnvelope.maxUphillSpeed;
     this.surface=surfaceInfo.type;
     // S is a brake while moving forward and becomes reverse drive below walking speed.
     // W first brakes a reversing car to zero, then engages forward drive.
@@ -437,16 +444,17 @@ export class Car {
     }
     if(Math.abs(fwd)<.10&&throttle===0&&brake===0)fwd=0;
 
-    // A tyre/drivetrain-limited hill controller prevents stored momentum or
-    // nitro from carrying a road car over a grade its tyres cannot sustain.
-    // Above the grade ceiling, engine force fades to zero and uphill speed is
-    // actively scrubbed before the chassis reaches a sharp crest.
-    if(groundedFraction>0&&Number.isFinite(climbEnvelope.maxUphillSpeed)){
-      const directedSpeed=fwd*driveDirection;
-      if(directedSpeed>climbEnvelope.maxUphillSpeed){
-        const excess=clamp(climbEnvelope.excessAngle/(12*Math.PI/180),0,1);
-        const gradeBraking=14+18*excess;
-        fwd-=driveDirection*Math.min(directedSpeed-climbEnvelope.maxUphillSpeed,gradeBraking*dt);
+    // Scrub uphill momentum against the complete terrain gravity vector, not
+    // only the car's forward axis. This closes the diagonal-slope loophole while
+    // leaving downhill travel and motion along the contour unaffected.
+    if(groundedFraction>0&&Number.isFinite(gradeEnvelope.maxUphillSpeed)){
+      const uphillSpeed=fwd*uphillForward+side*uphillSide;
+      if(uphillSpeed>gradeEnvelope.maxUphillSpeed){
+        const excess=clamp(gradeEnvelope.excessAngle/(10*Math.PI/180),0,1);
+        const gradeBraking=20+18*excess;
+        const scrub=Math.min(uphillSpeed-gradeEnvelope.maxUphillSpeed,gradeBraking*dt);
+        fwd-=uphillForward*scrub;
+        side-=uphillSide*scrub;
       }
     }
 
