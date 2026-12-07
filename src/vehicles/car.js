@@ -387,21 +387,28 @@ export class Car {
     const massFactor=1500/this.spec.mass;
     const driveTraction=clamp(.58+grip*.48,.62,1.08);
     const engineAcceleration=(5.4+this.spec.power/105)*massFactor*driveTraction*(1+(boost?.42:0)*this.spec.boost);
-    const estimatedLongitudinalAcceleration=engineAcceleration*throttle-20.5*brake;
-    const axleLoads=vehicleAxleLoadDistribution(this.spec,slope,estimatedLongitudinalAcceleration);
-
     // Tyres only generate drive/braking/cornering forces while they are actually
     // supported by the ground. Airborne cars retain momentum but cannot steer or
     // accelerate through tyres that are no longer touching the surface.
     const tireTraction=availableLongitudinalTraction(slope,grip)*groundedFraction;
-    const driveTractionLimit=availableLongitudinalTraction(slope,grip,axleLoads.drivenShare)*groundedFraction;
+    const brakeDeceleration=Math.min(20.5,tireTraction);
+    const longitudinalGravity=slope.gravityAcceleration*groundedFraction;
+    let axleLoads=vehicleAxleLoadDistribution(this.spec,slope,engineAcceleration*throttle-20.5*brake+longitudinalGravity);
+    let driveTractionLimit=availableLongitudinalTraction(slope,grip,axleLoads.drivenShare)*groundedFraction;
+    let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
+    // Iterate once or twice because acceleration itself transfers load between
+    // axles. Using the net acceleration (engine minus gravity/braking) prevents
+    // an uphill rear-axle load estimate from inventing extra climbing grip.
+    for(let iteration=0;iteration<3;iteration++){
+      const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brake+longitudinalGravity;
+      axleLoads=vehicleAxleLoadDistribution(this.spec,slope,netAcceleration);
+      driveTractionLimit=availableLongitudinalTraction(slope,grip,axleLoads.drivenShare)*groundedFraction;
+      driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
+    }
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
     this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;
     this.surface=surfaceInfo.type;
-
-    const driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
-    const brakeDeceleration=Math.min(20.5,tireTraction);
     // S is a brake while moving forward and becomes reverse drive below walking speed.
     // W first brakes a reversing car to zero, then engages forward drive.
     if(throttle>0&&brake===0){
