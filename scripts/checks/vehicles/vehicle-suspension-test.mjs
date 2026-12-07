@@ -74,7 +74,7 @@ assert.ok(firstBumpCompression[1] > firstBumpCompression[0] + 0.05,
 resolveChassisTerrainContacts(bumpCar, bumpWorld, 1 / 60, bumpCar._chassisGroundPoints);
 advanceSuspension(bumpCar, bumpWorld, 90);
 assert.ok(bumpCar.roll > 0.005,
-  'a raised right-rear wheel must produce a positive body roll response');
+  `a raised right-rear wheel must produce a positive body roll response (roll=${bumpCar.roll.toFixed(5)}, rollVelocity=${bumpCar.rollVelocity.toFixed(5)}, compression=${bumpCar.wheelCompression.map(value=>value.toFixed(3)).join('/')}, contact=${bumpCar.chassisContactStats.residualPenetration.toFixed(3)})`);
 
 const oneWheelDropWorld = heightWorld((_x, z) => (x => {
   const dx = x + 0.94, dz = z - 1.43;
