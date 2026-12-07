@@ -209,7 +209,7 @@ const controlledDownhillAngle = 42 * Math.PI / 180;
 const controlledDownhillWorld = makePhysicsWorld(-Math.tan(controlledDownhillAngle));
 function simulateDownhill(brakeInput) {
   const car = new Car(vehicleSpec, null, 0, 0);
-  car.y = -0.015;
+  car.pitch = -controlledDownhillAngle;
   car.vz = -20;
   car.forwardSpeed = 20;
   for (let frame = 0; frame < 120; frame++) {
