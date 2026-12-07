@@ -74,7 +74,6 @@
     </div>
 
     <div class="vehicle-strip glass"><div class="vehicle-title" id="vehicle-name">AURORA V12 GT</div><div class="vehicle-meta"><span id="vehicle-class">S1 · ГРАН-ТУРИЗМО</span><span class="vehicle-divider">•</span><span id="vehicle-color">SOLAR RED</span></div></div>
-    <div class="drift-toast" id="drift-toast">DRIFT <b id="drift-score">+0</b></div>
     <div class="toast" id="toast"></div>
   </section>
 
@@ -2110,7 +2109,7 @@ function carSvg(car){
 
 
 class UI {
- constructor(){this.selectedIndex=0;this.onConfirm=null;this.onClose=null;this.onMouseSensitivityChange=null;this.garageOpen=false;this.lastMapAt=0;this.mapFeatureCacheKey='';this.mapFeatureCache=[];this.mapTerrainCanvas=null;this.mapTerrainContext=null;this.mapTerrainCenter=null;this.mapTerrainMapId='';this.mapLandmarkCacheKey='';this.mapLandmarkCache=[];this.lastBiome=undefined;this.biomeEntryElevation=null;this.biomeFlashTimer=null;this.refs={hud:$('hud'),welcome:$('welcome-screen'),garage:$('garage-screen'),pause:$('pause-screen'),mouseSensitivity:$('mouse-sensitivity'),mouseSensitivityValue:$('mouse-sensitivity-value'),bottom:$('bottom-hud'),carList:$('car-list'),detailName:$('detail-name'),detailClass:$('detail-class'),detailIndex:$('detail-index'),detailDesc:$('detail-desc'),detailDrive:$('detail-drivetrain'),carArt:$('car-art'),statGrid:$('stat-grid'),vehicleName:$('vehicle-name'),vehicleClass:$('vehicle-class'),vehicleColor:$('vehicle-color'),speed:$('speed-value'),gear:$('gear-value'),rpm:$('rpm-fill'),power:$('power-value'),drive:$('drive-value'),nitro:$('nitro-value'),elevation:$('elevation-value'),biome:$('biome-name'),biomeFlash:$('biome-flash'),surface:$('surface-name'),weather:$('weather-label'),worldStatus:$('world-status'),coords:$('world-coords'),toast:$('toast'),driftToast:$('drift-toast'),driftScore:$('drift-score'),map:$('minimap'),mapSelect:$('map-select'),weatherSelect:$('weather-select'),carCount:$('car-count')};this.bindButtons();this.populateWorldOptions();this.renderCarList();this.selectCar(0);}
+ constructor(){this.selectedIndex=0;this.onConfirm=null;this.onClose=null;this.onMouseSensitivityChange=null;this.garageOpen=false;this.lastMapAt=0;this.mapFeatureCacheKey='';this.mapFeatureCache=[];this.mapTerrainCanvas=null;this.mapTerrainContext=null;this.mapTerrainCenter=null;this.mapTerrainMapId='';this.mapLandmarkCacheKey='';this.mapLandmarkCache=[];this.lastBiome=undefined;this.biomeEntryElevation=null;this.biomeFlashTimer=null;this.refs={hud:$('hud'),welcome:$('welcome-screen'),garage:$('garage-screen'),pause:$('pause-screen'),mouseSensitivity:$('mouse-sensitivity'),mouseSensitivityValue:$('mouse-sensitivity-value'),bottom:$('bottom-hud'),carList:$('car-list'),detailName:$('detail-name'),detailClass:$('detail-class'),detailIndex:$('detail-index'),detailDesc:$('detail-desc'),detailDrive:$('detail-drivetrain'),carArt:$('car-art'),statGrid:$('stat-grid'),vehicleName:$('vehicle-name'),vehicleClass:$('vehicle-class'),vehicleColor:$('vehicle-color'),speed:$('speed-value'),gear:$('gear-value'),rpm:$('rpm-fill'),power:$('power-value'),drive:$('drive-value'),nitro:$('nitro-value'),elevation:$('elevation-value'),biome:$('biome-name'),biomeFlash:$('biome-flash'),surface:$('surface-name'),weather:$('weather-label'),worldStatus:$('world-status'),coords:$('world-coords'),toast:$('toast'),map:$('minimap'),mapSelect:$('map-select'),weatherSelect:$('weather-select'),carCount:$('car-count')};this.bindButtons();this.populateWorldOptions();this.renderCarList();this.selectCar(0);}
  bindButtons(){
   $('open-garage-start').addEventListener('click',()=>this.openGarage());$('close-garage').addEventListener('click',()=>this.closeGarage());$('select-car').addEventListener('click',()=>{this.onConfirm?.(this.selectedIndex);this.closeGarage();});
   this.refs.mapSelect?.addEventListener('change',e=>this.onMapChange?.(e.target.value));this.refs.weatherSelect?.addEventListener('change',e=>this.onWeatherChange?.(e.target.value));
@@ -2143,7 +2142,7 @@ class UI {
   const surfaceNames={asphalt:'АСФАЛЬТ',shoulder:'ОБОЧИНА',grass:'ТРАВА',forest:'ЛЕСНОЙ ГРУНТ',sand:'ПЕСОК',gravel:'ГРАВИЙ'};
   this.refs.surface.textContent=`${surfaceNames[world.surfaceAt(car.x,car.z,car.yaw)]||'ГРУНТ'} · ${['rain','storm','snow','blizzard'].includes(world.weather)?'СКОЛЬЗКО':'СЦЕПЛЕНИЕ'}`;
   this.refs.weather.textContent=(WEATHER_TYPES.find(w=>w.id===world.weather)?.name||'ЯСНО');const launchMode=typeof location!=='undefined'&&location.protocol==='file:'?'INDEX.HTML · ':'';this.refs.worldStatus.textContent=`${launchMode}${world.map?.name||'МИР'} · ${chunkCount} СЕКТОРОВ`;this.refs.coords.textContent=`X ${Math.round(car.x).toString().padStart(5,'0')} · Z ${Math.round(car.z).toString().padStart(5,'0')}`;
-  if(car.driftTimer>.15&&car.driftPoints>0){this.refs.driftToast.classList.add('show');this.refs.driftScore.textContent='+'+Math.floor(car.driftPoints).toLocaleString('ru-RU');}else this.refs.driftToast.classList.remove('show');
+  
   const mapNow=performance.now();if(mapNow-this.lastMapAt>220){this.lastMapAt=mapNow;this.drawMap(car,world);}
  }
  drawMap(car,world){
@@ -2567,7 +2566,7 @@ class Car {
     this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.yawRate = 0; this.wheelSpin = 0;
     this.frontTireSlipState = 0; this.rearTireSlipState = 0;
     this.steer = 0; this.rpm = .12; this.gear = 1; this.nitro = 100; this.boosting = false;
-    this.driftPoints = 0; this.driftTimer = 0; this.bounce = 0; this.bounceVelocity = 0;
+    this.bounce = 0; this.bounceVelocity = 0;
     this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
     this.pitch=0;this.roll=0;this.verticalVelocity=0;this.pitchVelocity=0;this.rollVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
     this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.38:.36)};
@@ -2581,7 +2580,7 @@ class Car {
   reset(world) {
     this.x = 0; this.z = 0; this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015; this.yaw = 0;
     this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.yawRate = 0; this.collisionYawRate = 0; this.steer=0;this.steeringAngle=0;
-    this.frontTireSlipState = 0; this.rearTireSlipState = 0;this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
+    this.frontTireSlipState = 0; this.rearTireSlipState = 0;this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
   }
   update(dt,input,world,frameEnvironment=null){
@@ -2609,8 +2608,7 @@ class Car {
     // consume the entire friction budget and leave zero lateral grip.
     this.steer=damp(this.steer,steer,14,dt);
     const wheelBase=2.72;
-    const steeringAngle=vehicleSteeringAngle(this.steer,Math.hypot(fwd,side),grip,slope.normalAcceleration,wheelBase)
-      *(handbrake?1.12:1);
+    const steeringAngle=vehicleSteeringAngle(this.steer,Math.hypot(fwd,side),grip,slope.normalAcceleration,wheelBase);
     this.steeringAngle=steeringAngle;
     const layout=String(this.spec.drive||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     const driveDirection=throttle>0?1:(brake>0&&fwd<=.35?-1:(fwd<-.35?-1:1));
@@ -2651,19 +2649,19 @@ class Car {
       return (frontBudget+rearBudget)/this.spec.mass;
     };
     let driveTractionLimit=driveBudgetForLoads(axleLoads);
-    let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
+    let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit)*climbEnvelope.driveFactor;
     // Recompute axle loads from net acceleration so weight transfer and the
     // remaining combined-slip budget agree with the actual steering demand.
     for(let iteration=0;iteration<3;iteration++){
       const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brake+longitudinalGravity;
       axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,netAcceleration*driveDirection);
       driveTractionLimit=driveBudgetForLoads(axleLoads);
-      driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
+      driveAcceleration=Math.min(engineAcceleration,driveTractionLimit)*climbEnvelope.driveFactor;
     }
     this.effectiveGrip=grip;
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
-    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=1;this.slopeSpeedLimit=Infinity;
+    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=climbEnvelope.driveFactor;this.slopeSpeedLimit=climbEnvelope.maxUphillSpeed;
     this.surface=surfaceInfo.type;
     // S is a brake while moving forward and becomes reverse drive below walking speed.
     // W first brakes a reversing car to zero, then engages forward drive.
@@ -2674,6 +2672,9 @@ class Car {
     }else if(brake>0&&throttle===0){
       if(fwd>.35)fwd-=Math.min(fwd,brakeDeceleration*brake*dt);
       else fwd-=driveAcceleration*.43*brake*dt;
+    }else if(handbrake&&throttle===0){
+      if(fwd>.35)fwd-=Math.min(fwd,brakeDeceleration*dt);
+      else if(fwd<-.35)fwd+=Math.min(-fwd,brakeDeceleration*dt);
     }else if(throttle>0&&brake>0){
       fwd*=Math.exp(-10*dt);
     }
@@ -2684,6 +2685,9 @@ class Car {
     // contact. Once airborne, world gravity acts vertically in the suspension
     // integrator and the ground beneath the car no longer pulls it along a hill.
     fwd+=slope.gravityAcceleration*groundedFraction*dt;
+    if(climbEnvelope.excessAngle>0&&fwd*driveDirection>climbEnvelope.maxUphillSpeed){
+      fwd=driveDirection*climbEnvelope.maxUphillSpeed;
+    }
     const maxSpeed=this.spec.topSpeed/3.6*surfaceInfo.speed*(boost?1.045:1);
     const reverseMax=Math.min(18,this.spec.topSpeed/3.6*.24);
     fwd=clamp(fwd,-reverseMax,maxSpeed);
@@ -2714,7 +2718,7 @@ class Car {
     // Allocate longitudinal tyre force to the axle that actually supplies it.
     // Braking is load-proportional with a mild front bias; power follows FWD,
     // RWD or the live normal-load split for AWD.
-    const brakeInput=brake>0&&throttle===0&&speedBeforeDriverForce>0.35;
+    const brakeInput=(brake>0||handbrake)&&throttle===0&&Math.abs(speedBeforeDriverForce)>0.35;
     let frontLongitudinalShare;
     if(brakeInput){
       frontLongitudinalShare=clamp(axleLoads.frontShare+0.06,0.48,0.72);
@@ -2733,13 +2737,12 @@ class Car {
     const frontNormalLoad=this.spec.mass*slope.normalAcceleration*axleLoads.frontShare*groundedFraction;
     const rearNormalLoad=this.spec.mass*slope.normalAcceleration*axleLoads.rearShare*groundedFraction;
     const frontLateralLimit=combinedSlipLateralLimit(frontNormalLoad,grip,frontLongitudinalForce);
-    const rearGripScale=handbrake?0.52:1;
-    const rearLateralLimit=combinedSlipLateralLimit(rearNormalLoad,grip,rearLongitudinalForce)*rearGripScale;
+    const rearLateralLimit=combinedSlipLateralLimit(rearNormalLoad,grip,rearLongitudinalForce);
     const frontLateralForce=progressiveTireLateralForce(
       frontSlip,corneringStiffness*axleLoads.frontShare,frontLateralLimit,travelSign
     );
     const rearLateralForce=progressiveTireLateralForce(
-      rearSlip,corneringStiffness*axleLoads.rearShare*rearGripScale,rearLateralLimit,travelSign
+      rearSlip,corneringStiffness*axleLoads.rearShare,rearLateralLimit,travelSign
     );
     this.frontSlipAngle=frontSlip;this.rearSlipAngle=rearSlip;
     this.frontLateralForce=frontLateralForce;this.rearLateralForce=rearLateralForce;
@@ -2753,8 +2756,7 @@ class Car {
     side+=slope.lateralGravityAcceleration*groundedFraction*dt;
     // Only weak aerodynamic side drag remains; tyre slip forces, not an
     // arbitrary exponential brake, recover the car from lateral motion.
-    side*=Math.exp(-(0.025+0.0015*tyreSpeed)*dt);
-    if(handbrake&&tyreSpeed>5){side+=this.steer*tyreSpeed*.12*dt;fwd*=1-.035*dt;}
+    side*=Math.exp(-((1.05+0.02*tyreSpeed)*groundedFraction)*dt);
 
     const yawInertia=Math.max(1000,this.spec.mass*(this.suspensionSetup.length**2+this.suspensionSetup.width**2)/12);
     const yawTorque=frontArm*frontSideForce-rearArm*rearLateralForce;
@@ -2767,7 +2769,6 @@ class Car {
     this.yawRate=yawVelocity;
     const f=[Math.sin(this.yaw),-Math.cos(this.yaw)],r=[Math.cos(this.yaw),Math.sin(this.yaw)];
     fwd=velocityX*f[0]+velocityZ*f[1];side=velocityX*r[0]+velocityZ*r[1];
-    const slipAngle=Math.atan2(side,Math.max(1,Math.abs(fwd)));
     this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
     this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
     this.vx=f[0]*fwd+r[0]*side;this.vz=f[1]*fwd+r[1]*side;
@@ -2814,10 +2815,6 @@ class Car {
     this.rpm=clamp(.17+rpmPos*.78+(this.gear<0?brake:throttle)*.08,.12,1);
     if(boost)this.nitro=Math.max(0,this.nitro-24*dt);else this.nitro=Math.min(100,this.nitro+4.8*dt);
     this.speedKmh=Math.round(Math.abs(fwd)*3.6);
-    const driftAngle=Math.abs(slipAngle),driftActive=tyreSpeed>5&&Math.abs(steer)>.16&&(driftAngle>.13||handbrake);
-    if(driftActive){this.driftTimer+=dt;this.driftPoints+=Math.floor((speed*.8+Math.max(driftAngle,.24)*110)*dt);}
-    else this.driftTimer=Math.max(0,this.driftTimer-dt*2.2);
-    if(this.driftTimer<=0&&this.driftPoints>0)this.driftPoints=Math.max(0,this.driftPoints-dt*14);
   }
   draw(renderer, _time, cockpit=false) {
     // The chassis follows the physical suspension pose only. A decorative
@@ -3063,12 +3060,9 @@ function vehicleUphillEnvelope(spec, uphillAngle) {
   const t = clamp((angle - fadeStart) / (maximumAngle - fadeStart), 0, 1);
   const smooth = t * t * (3 - 2 * t);
   const excess = Math.max(0, angle - maximumAngle);
-  // Once beyond the vehicle's sustainable grade, allow only a very slow
-  // crawl while momentum is scrubbed. The previous 2.2 m/s entry cap let a
-  // fast approach travel too far onto a face before the controller caught it.
-  const maxUphillSpeed = excess > 0
-    ? Math.max(0.25, 0.72 - excess * 2.25)
-    : Infinity;
+  // A hard ceiling: above the vehicle's rated angle, powered and carried
+  // uphill motion are both stopped. The car may roll back under gravity.
+  const maxUphillSpeed = excess > 0 ? 0 : Infinity;
   return {
     maximumAngle,
     driveFactor: 1 - smooth,
@@ -3221,7 +3215,7 @@ function visualFor(gl, spec) {
 const VEHICLE_STATE_FIELDS = [
   'y','yaw','yawRate','collisionYawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh',
   'wheelSpin','steer','pitch','roll','verticalVelocity','pitchVelocity','rollVelocity','gear','rpm',
-  'driftPoints','driftTimer','collisionImpulse','collisionTimer'
+  'collisionImpulse','collisionTimer'
 ];
 
 function copyVehicleState(next, old) {
