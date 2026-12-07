@@ -609,18 +609,21 @@ function addRiverBridgeSpans(builder,cx,cz,mapSeed,heightAt){
 
 function buildRoads(gl,cx,cz,mapSeed=0,heightAt=terrainHeight,detailLevel=0){
   const builder=new MeshBuilder(),sx=cx*CHUNK_SIZE,sz=cz*CHUNK_SIZE,steps=detailLevel>=3?10:detailLevel>=2?18:detailLevel===1?26:ROAD_STEPS,kind=mapKind(mapSeed),spacing=roadGridSpacing(mapSeed);
+  // Build every road ribbon from the same triangulated terrain surface used by
+  // tyre contact queries. This avoids smoothing the ground differently beneath roads.
+  const meshHeightAt=(x,z)=>terrainMeshHeightAt(x,z,heightAt);
   const buildPath=(lane,axis)=>{
     const vertical=axis==='vertical',diag=axis==='diagonal',crossChunk=vertical?cx:cz,path=[];
     for(let i=-1;i<=steps+1;i++){
       const along=(vertical?sz:sx)+i/steps*CHUNK_SIZE;
       path.push(vertical?[roadCenterX(along,lane,mapSeed),0,along]:[along,0,diag?diagonalRoadCenterZ(along,lane,mapSeed):roadCenterZ(along,lane,mapSeed)]);
     }
-    prepareRoadPath(path,mapSeed,heightAt);
+    prepareRoadPath(path,mapSeed,meshHeightAt);
     const secondary=roadLaneIsSecondary(lane,mapSeed),roadType=roadTypeData(axis,secondary),half=roadType.halfWidth,asphaltHalf=roadType.asphaltHalfWidth;
     const shoulderOffset=vertical&&axis!=='diagonal'?-.035:roadType.shoulderOffset,roadOffset=vertical&&axis!=='diagonal'?.025:roadType.roadOffset,markingOffset=roadOffset+.035;
-    addRibbon(builder,path,half,[.25,.26,.24],shoulderOffset,mapSeed,axis,crossChunk,0,heightAt);
-    addRibbon(builder,path,asphaltHalf,secondary?[.085,.091,.097]:[.075,.083,.091],roadOffset,mapSeed,axis,crossChunk,0,heightAt);
-    addRoadMarkings(builder,path,markingOffset,mapSeed,axis,crossChunk,0,heightAt,asphaltHalf-.35);
+    addRibbon(builder,path,half,[.25,.26,.24],shoulderOffset,mapSeed,axis,crossChunk,0,meshHeightAt);
+    addRibbon(builder,path,asphaltHalf,secondary?[.085,.091,.097]:[.075,.083,.091],roadOffset,mapSeed,axis,crossChunk,0,meshHeightAt);
+    addRoadMarkings(builder,path,markingOffset,mapSeed,axis,crossChunk,0,meshHeightAt,asphaltHalf-.35);
   };
   const horizontalLanes=laneIndicesForChunk(cz,cx,spacing,mapSeed,'horizontal'),verticalLanes=laneIndicesForChunk(cx,cz,spacing,mapSeed,'vertical');
   for(const row of horizontalLanes)buildPath(row,'horizontal');
@@ -631,11 +634,11 @@ function buildRoads(gl,cx,cz,mapSeed=0,heightAt=terrainHeight,detailLevel=0){
     for(let iz=iz0-1;iz<=iz0+1;iz++)for(let ix=ix0-1;ix<=ix0+1;ix++){
       const params=loopRoadParams(ix,iz,mapSeed),pad=82;
       if(params.cx+params.rx+pad<sx||params.cx-params.rx-pad>sx+CHUNK_SIZE||params.cz+params.rz+pad<sz||params.cz-params.rz-pad>sz+CHUNK_SIZE)continue;
-      buildLoopRoad(builder,params,mapSeed,cx,cz,heightAt);
+      buildLoopRoad(builder,params,mapSeed,cx,cz,meshHeightAt);
     }
   }
-  buildSpecialRoads(builder,cx,cz,mapSeed,heightAt);
-  const bridgeCount=addRiverBridgeSpans(builder,cx,cz,mapSeed,heightAt),mesh=builder.toMesh(gl);if(mesh)mesh.bridgeCount=bridgeCount;
+  buildSpecialRoads(builder,cx,cz,mapSeed,meshHeightAt);
+  const bridgeCount=addRiverBridgeSpans(builder,cx,cz,mapSeed,meshHeightAt),mesh=builder.toMesh(gl);if(mesh)mesh.bridgeCount=bridgeCount;
   return mesh;
 }
 
@@ -2075,6 +2078,9 @@ export class World {
     this._terrainContactHeightCache.set(key,height);
     return height;
   }
+  _terrainMeshHeightAt(x,z){
+    return this._terrainMeshHeightAt(x,z);
+  }
   roadDistance(x, z) { return distanceToRoad(x, z, this.mapSeed); }
   roadSpacing(){return roadGridSpacing(this.mapSeed);}
   mapRoadFeatures(centerX,centerZ,range=760){
@@ -2141,7 +2147,7 @@ export class World {
     const surface=info.distance<=info.asphaltHalfWidth?'asphalt':'shoulder';
     // The road mesh is terrain-conforming across its complete width; collision,
     // suspension and spawn heights therefore use the terrain sample at this point.
-    return this.heightAt(x,z)+ROAD_LIFT+(info.heightOffset||0)+(surface==='shoulder' ? info.shoulderOffset : info.roadOffset);
+    return this._terrainMeshHeightAt(x,z)+ROAD_LIFT+(info.heightOffset||0)+(surface==='shoulder' ? info.shoulderOffset : info.roadOffset);
   }
   surfaceHeightAt(x,z,yaw=null){
     const info=this.roadInfoAt(x,z,yaw);
