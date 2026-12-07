@@ -101,8 +101,8 @@ assert.ok(Number.isFinite(contactCar.y) && Number.isFinite(contactCar.pitch) && 
   'chassis contact correction must preserve finite pose state');
 
 const transformed = transformVehiclePoint(makeCar({ yaw: Math.PI / 2 }), { x: 0, y: 0, z: -2 });
-assert.ok(Math.abs(transformed.x + 2) < 1e-8,
-  'vehicle-local front points must rotate into world space with the vehicle heading');
+assert.ok(Math.abs(transformed.x - 2) < 1e-8,
+  'vehicle-local front points must match the renderer yaw rotation in world space');
 assert.equal(VEHICLE_WHEEL_MOUNTS.length, 4, 'suspension must track exactly four wheel contact points');
 
 console.log('Four-wheel suspension and chassis contact tests passed:', {
