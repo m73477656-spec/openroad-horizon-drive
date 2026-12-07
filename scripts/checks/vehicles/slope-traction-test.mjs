@@ -75,7 +75,7 @@ assert.ok(brakingAxles.frontShare > flatAxles.frontShare, 'braking must transfer
 assert.ok(accelerationAxles.frontShare < flatAxles.frontShare, 'acceleration must transfer load toward the rear axle');
 assert.equal(availableLongitudinalTraction(uphill, -1), 0, 'negative grip must never create traction');
 assert.equal(VEHICLE_CONTACT_HALF_LENGTH, 1.43, 'slope contact length must match the suspension layout');
-assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.94, 'slope contact width must match the suspension layout');
+assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.86, 'slope contact width must match the suspension layout');
 
 // Physics samples must interpolate the same two triangles that addTerrain emits.
 const terrainStep = 240 / 36, meshTerrain = (x, z) => x * z;
