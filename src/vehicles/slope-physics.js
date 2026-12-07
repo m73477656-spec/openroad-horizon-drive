@@ -12,24 +12,33 @@ function clamp(value, min, max) {
 export const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
 export const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
-/** Map player steering to a useful road-wheel angle.
- * The geometric cornering term still tapers with speed, but a tyre-slip
- * allowance prevents steering authority collapsing toward zero at motorway
- * speeds. The tyre force model, not an angle clamp, enforces the grip limit. */
+/** Convert normalized steering into a target lateral acceleration, then into
+ * the corresponding road-wheel angle. The tyre model still determines the
+ * actual response, so this is not a hidden yaw-rate controller. */
 export function vehicleSteeringAngle(input, speed, grip, normalAcceleration = GRAVITY, wheelbase = VEHICLE_WHEELBASE) {
   const steer = Number.isFinite(input) ? clamp(input, -1, 1) : 0;
   const velocity = Number.isFinite(speed) ? Math.max(0, Math.abs(speed)) : 0;
   const mu = Number.isFinite(grip) ? Math.max(0, grip) : 0;
   const normal = Number.isFinite(normalAcceleration) ? Math.max(0, normalAcceleration) : GRAVITY;
   const base = Number.isFinite(wheelbase) ? Math.max(1.5, wheelbase) : VEHICLE_WHEELBASE;
-  const lateralLimit = mu * normal;
-  const speedSquared = Math.max(4, velocity * velocity);
-  // About 4.3 degrees of tyre slip authority is retained at high speed. This
-  // is steering demand, not extra grip: progressive tyre forces cap the result.
-  const tyreSlipAllowance = 0.10 * clamp(mu / 1.0, 0.70, 1.20);
-  const geometricAngle = Math.atan(base * lateralLimit * 1.05 / speedSquared);
-  const maximumWheelAngle = clamp(tyreSlipAllowance + geometricAngle, 0.10, 0.58);
-  return steer * maximumWheelAngle;
+  const requestedLateralAcceleration = steer * mu * normal * 0.92;
+  const wheelAngle = Math.atan(base * requestedLateralAcceleration / Math.max(9, velocity * velocity));
+  const lowSpeedLock = 0.58 - 0.30 * clamp((velocity - 5) / 30, 0, 1);
+  return clamp(wheelAngle, -lowSpeedLock, lowSpeedLock);
+}
+
+/** Remaining lateral tyre capacity after longitudinal force uses part of the
+ * contact patch friction budget (a friction-circle approximation). */
+export function combinedSlipLateralLimit(normalLoad, grip, longitudinalForce = 0) {
+  const load = Number.isFinite(normalLoad) ? Math.max(0, normalLoad) : 0;
+  const mu = Number.isFinite(grip) ? Math.max(0, grip) : 0;
+  const capacity = load * mu;
+  const usedLongitudinal = clamp(
+    Number.isFinite(longitudinalForce) ? Math.abs(longitudinalForce) : 0,
+    0,
+    capacity
+  );
+  return Math.sqrt(Math.max(0, capacity * capacity - usedLongitudinal * usedLongitudinal));
 }
 
 /** Cornering stiffness scales with vehicle mass and the catalogue handling stat. */
@@ -178,7 +187,7 @@ export function vehicleAxleLoadDistribution(spec, slope, longitudinalAcceleratio
   const rearShare = 1 - frontShare;
   const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const drivenShare = layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')
-    ? 0.88
+    ? 1
     : layout === 'FWD' || layout.includes('FRONT')
       ? frontShare
       : layout === 'RWD' || layout.includes('REAR')
