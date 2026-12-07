@@ -115,8 +115,9 @@ const edgeSurfaces=[],edgeForward=[Math.sin(edgeYaw),-Math.cos(edgeYaw)],edgeRig
 for(const longitudinal of [-1,1])for(const lateral of [-1,1]){const wx=edgeX+edgeForward[0]*longitudinal*1.43+edgeRight[0]*lateral*.94,wz=edgeZ+edgeForward[1]*longitudinal*1.43+edgeRight[1]*lateral*.94;edgeSurfaces.push(world.surfaceAt(wx,wz,edgeYaw));}
 assert.ok(edgeSurfaces.includes('asphalt')&&edgeSurfaces.some(type=>type!=='asphalt'),'transition test must straddle the asphalt edge');
 const edgeDraws=[];edgeCar.visual={wheelRadius:.405};edgeCar.draw({drawMesh:(mesh,matrix)=>edgeDraws.push(matrix)},0,false);
-const edgeWheelErrors=[2,0,3,1].map((index,i)=>{const matrix=edgeDraws[i+3];return matrix[13]-.405*Math.hypot(matrix[5],matrix[9])-edgeCar.wheelSurfaceHeights[index];});
-assert.ok(Math.max(...edgeWheelErrors.map(Math.abs))<.01,`wheel bottoms must track the road/terrain transition within 1 cm; errors=${edgeWheelErrors.join(',')}`);
+const edgeWheelDiagnostics=[2,0,3,1].map((index,i)=>{const matrix=edgeDraws[i+3],bottom=matrix[13]-.405*Math.hypot(matrix[5],matrix[9]),actualGround=world.surfaceHeightAt(matrix[12],matrix[14],edgeYaw);return {storedError:bottom-edgeCar.wheelSurfaceHeights[index],actualError:bottom-actualGround,sampleDelta:edgeCar.wheelSurfaceHeights[index]-actualGround,center:[matrix[12],matrix[14]]};});
+const edgeWheelErrors=edgeWheelDiagnostics.map(item=>item.storedError);
+assert.ok(Math.max(...edgeWheelErrors.map(Math.abs))<.01,`wheel bottoms must track the road/terrain transition within 1 cm; diagnostics=${JSON.stringify(edgeWheelDiagnostics)}`);
 // Dynamic crossing test: move a car from the asphalt lane, across the shoulder,
 // onto gravel. All four tire bottoms must continue following their sampled
 // contact points while the suspension remains within its designed travel.
