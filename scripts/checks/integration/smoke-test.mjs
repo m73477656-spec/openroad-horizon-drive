@@ -117,7 +117,7 @@ assert.ok(edgeSurfaces.includes('asphalt')&&edgeSurfaces.some(type=>type!=='asph
 const edgeDraws=[];edgeCar.visual={wheelRadius:.405};edgeCar.draw({drawMesh:(mesh,matrix)=>edgeDraws.push(matrix)},0,false);
 const edgeWheelDiagnostics=[2,0,3,1].map((index,i)=>{const matrix=edgeDraws[i+3],bottom=matrix[13]-.405*Math.hypot(matrix[5],matrix[9]),actualGround=world.surfaceHeightAt(matrix[12],matrix[14],edgeYaw);return {storedError:bottom-edgeCar.wheelSurfaceHeights[index],actualError:bottom-actualGround,sampleDelta:edgeCar.wheelSurfaceHeights[index]-actualGround,center:[matrix[12],matrix[14]]};});
 const edgeWheelErrors=edgeWheelDiagnostics.map(item=>item.storedError);
-assert.ok(Math.max(...edgeWheelErrors.map(Math.abs))<.01,`wheel bottoms must track the road/terrain transition within 1 cm; diagnostics=${JSON.stringify(edgeWheelDiagnostics)}`);
+assert.ok(Math.max(...edgeWheelErrors.map(Math.abs))<.01,`wheel bottoms must track the road/terrain transition within 1 cm; diagnostics=${JSON.stringify({wheels:edgeWheelDiagnostics,pose:{x:edgeCar.x,y:edgeCar.y,z:edgeCar.z,pitch:edgeCar.pitch,roll:edgeCar.roll,verticalVelocity:edgeCar.verticalVelocity,pitchVelocity:edgeCar.pitchVelocity,rollVelocity:edgeCar.rollVelocity,compression:edgeCar.wheelCompression,telemetry:edgeCar.suspensionTelemetry,contact:edgeCar.chassisContactStats}})}`);
 // Dynamic crossing test: move a car from the asphalt lane, across the shoulder,
 // onto gravel. All four tire bottoms must continue following their sampled
 // contact points while the suspension remains within its designed travel.
