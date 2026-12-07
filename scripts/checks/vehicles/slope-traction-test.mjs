@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
 import { terrainMeshHeightAt, World } from '../../../src/world/world.js';
 import { Car } from '../../../src/vehicles/car.js';
 import { CARS } from '../../../src/vehicles/cars.js';
@@ -73,6 +73,20 @@ const brakingAxles = vehicleAxleLoadDistribution({ drive: 'FWD' }, flat, -8);
 const accelerationAxles = vehicleAxleLoadDistribution({ drive: 'FWD' }, flat, 8);
 assert.ok(brakingAxles.frontShare > flatAxles.frontShare, 'braking must transfer load toward the front axle');
 assert.ok(accelerationAxles.frontShare < flatAxles.frontShare, 'acceleration must transfer load toward the rear axle');
+
+const rwdLimit=vehicleMaximumClimbAngle({drive:'RWD'});
+const awdLimit=vehicleMaximumClimbAngle({drive:'AWD'});
+const offroadLimit=vehicleMaximumClimbAngle({drive:'AWD',design:'offroad'});
+assert.ok(rwdLimit < awdLimit && awdLimit < offroadLimit,
+  'AWD and off-road chassis must have higher but finite sustainable climb limits');
+const awdEnvelopeAtLimit=vehicleUphillEnvelope({drive:'AWD'},awdLimit);
+const awdEnvelopeAboveLimit=vehicleUphillEnvelope({drive:'AWD'},awdLimit+12*Math.PI/180);
+assert.equal(awdEnvelopeAtLimit.driveFactor,0,
+  'engine torque must fade to zero at the sustainable drivetrain grade limit');
+assert.ok(awdEnvelopeAboveLimit.maxUphillSpeed < 1,
+  'a powered vehicle must not carry high speed onto an impossible grade');
+assert.equal(vehicleUphillEnvelope({drive:'AWD'},0).maxUphillSpeed,Infinity,
+  'level-road speed must remain unaffected by the grade envelope');
 assert.equal(availableLongitudinalTraction(uphill, -1), 0, 'negative grip must never create traction');
 assert.equal(VEHICLE_CONTACT_HALF_LENGTH, 1.43, 'slope contact length must match the suspension layout');
 assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.86, 'slope contact width must match the suspension layout');
@@ -136,30 +150,44 @@ assert.ok(mildCar.slopeAngle > 0, 'mild incline must be exposed to vehicle telem
 
 // A single driven axle cannot use the full four-tyre normal-force budget.
 // AWD retains a measurable climbing advantage without climbing excessive faces.
-function simulateGrade(spec, angleDegrees, frames = 240) {
+function simulateGrade(spec, angleDegrees, frames = 240, options = {}) {
   const gradeValue = Math.tan(angleDegrees * Math.PI / 180);
   const car = new Car(spec, null, 0, 0);
   car.yaw = 0;
   car.pitch = Math.atan(gradeValue);
+  car.vz = -(options.startSpeed || 0);
+  car.forwardSpeed = options.startSpeed || 0;
   const world = makePhysicsWorld(gradeValue);
+  let speedAfterOneSecond = 0, maxUpwardVelocity = 0;
   for (let frame = 0; frame < frames; frame++) {
-    car.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }, world);
+    car.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: options.boost === true }, world);
+    if (frame === 59) speedAfterOneSecond = car.forwardSpeed;
+    maxUpwardVelocity = Math.max(maxUpwardVelocity, car.verticalVelocity);
   }
+  car.speedAfterOneSecond = speedAfterOneSecond;
+  car.maxUpwardVelocity = maxUpwardVelocity;
   return car;
 }
 const rwdSpec = CARS.find(car => car.drive === 'RWD' && Number.isFinite(car.power) && Number.isFinite(car.mass));
 const awdSpec = CARS.find(car => car.drive === 'AWD' && Number.isFinite(car.power) && Number.isFinite(car.mass));
 assert.ok(rwdSpec && awdSpec, 'catalog must include RWD and AWD vehicles');
-const rwdModerate = simulateGrade(rwdSpec, 25);
+const rwdModerate = simulateGrade(rwdSpec, 20);
 const rwdExcessive = simulateGrade(rwdSpec, 36);
-const awdSteep = simulateGrade(awdSpec, 36);
+const awdSteep = simulateGrade(awdSpec, 25);
 const awdExcessive = simulateGrade(awdSpec, 43);
 const awdNearWall = simulateGrade(awdSpec, 52);
-assert.ok(rwdModerate.forwardSpeed > 1, 'RWD must remain capable on a moderate 25-degree climb');
+const boostedHighApproach = simulateGrade(awdSpec, 38, 300, { boost: true, startSpeed: 26 });
+assert.ok(rwdModerate.forwardSpeed > 1, 'RWD must remain capable on a moderate 20-degree climb');
 assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must not sustain a 36-degree climb');
-assert.ok(awdSteep.forwardSpeed > 1, 'AWD must retain an advantage on a steep 36-degree climb');
+assert.ok(awdSteep.forwardSpeed > 1, 'AWD must remain capable on a moderate 25-degree climb');
 assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must not sustain an excessive 43-degree climb');
 assert.ok(awdNearWall.forwardSpeed < 0.5, 'AWD must not sustain an almost vertical 52-degree climb');
+assert.ok(boostedHighApproach.speedAfterOneSecond < 3,
+  `boost and incoming momentum must not carry AWD up a 38-degree face (v=${boostedHighApproach.speedAfterOneSecond.toFixed(2)} m/s)`);
+assert.ok(boostedHighApproach.forwardSpeed < 0.5,
+  'boost must not sustain uphill motion above the AWD grade ceiling');
+assert.ok(boostedHighApproach.maxUpwardVelocity < 1.5,
+  `a sustained steep climb must not turn into a vertical launch (vy=${boostedHighApproach.maxUpwardVelocity.toFixed(2)} m/s)`);
 
 // Steering must build angular velocity through tyre forces, not instantaneously
 // assign heading from the steering angle.
@@ -232,5 +260,8 @@ console.log('Slope-aware vehicle physics test passed:', {
   rwdModerateClimb: Number(rwdModerate.forwardSpeed.toFixed(3)),
   rwdSteepClimb: Number(rwdExcessive.forwardSpeed.toFixed(3)),
   awdSteepClimb: Number(awdSteep.forwardSpeed.toFixed(3)),
-  awdExcessiveClimb: Number(awdExcessive.forwardSpeed.toFixed(3))
+  awdExcessiveClimb: Number(awdExcessive.forwardSpeed.toFixed(3)),
+  boosted38DegreeApproach: Number(boostedHighApproach.forwardSpeed.toFixed(3)),
+  boosted38DegreeSpeedAfter1s: Number(boostedHighApproach.speedAfterOneSecond.toFixed(3)),
+  maxUpwardVelocityOnSteepGrade: Number(boostedHighApproach.maxUpwardVelocity.toFixed(3))
 });
