@@ -69,6 +69,8 @@ export function isDryFootprintAt(x,z,radius,mapSeed=0,heightAt=terrainHeight,bas
 // avoids both terrain cutting through walls and houses being lifted by a high point
 // that is outside their footprint.
 export const MAX_BUILDING_SITE_RELIEF=2.6;
+const STATIC_COLLISION_RESTITUTION = 0.035;
+const STATIC_COLLISION_FRICTION = 0.90;
 const TERRAIN_GRID_STEP=CHUNK_SIZE/SEGMENTS;
 const BUILDING_FOUNDATION_LIFT=.18;
 export function terrainMeshHeightAt(x,z,heightAt=terrainHeight){
@@ -2173,7 +2175,15 @@ export class World {
           if(distance>=minDistance)continue;
           const inv=1/(distance||.0001),nx=distance<.0001?1:ox*inv,nz=distance<.0001?0:oz*inv,penetration=minDistance-distance;
           px+=nx*(penetration+.025);pz+=nz*(penetration+.025);
-          const velocityInto=outVx*nx+outVz*nz;if(velocityInto<0){impact=Math.max(impact,-velocityInto);outVx-=nx*velocityInto*1.28;outVz-=nz*velocityInto*1.28;}
+          const velocityInto=outVx*nx+outVz*nz;if(velocityInto<0){
+            impact=Math.max(impact,-velocityInto);
+            const normalImpulse=-(1+STATIC_COLLISION_RESTITUTION)*velocityInto;
+            outVx+=nx*normalImpulse;outVz+=nz*normalImpulse;
+            const tx=-nz,tz=nx,tangentSpeed=outVx*tx+outVz*tz;
+            const frictionDelta=Math.min(Math.abs(tangentSpeed),normalImpulse*STATIC_COLLISION_FRICTION);
+            const tangentImpulse=Math.sign(tangentSpeed)*frictionDelta;
+            outVx-=tx*tangentImpulse;outVz-=tz*tangentImpulse;
+          }
           hit=true;hitType=obstacle.type;
         }
       }

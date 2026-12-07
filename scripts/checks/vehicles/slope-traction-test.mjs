@@ -13,6 +13,20 @@ const flatWorld = {
   resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
 };
 const flat = sampleVehicleSlope(flatWorld, 0, 0, 0);
+
+// Static prop impacts should dissipate nearly all normal and tangential speed,
+// not reflect the car at the old 28% restitution setting.
+const staticCollisionWorld = Object.create(World.prototype);
+staticCollisionWorld.maxCollisionRadius = 1;
+staticCollisionWorld.collisionGrid = new Map([
+  ["0,0", [{ obstacle: { x: 0, z: 0, radius: 1, type: "tree" } }]]
+]);
+const propImpact = staticCollisionWorld.resolveVehicleCollision(0, 0, -10, 8, 1);
+assert.ok(propImpact.hit, 'static obstacle contact must be detected');
+assert.ok(propImpact.vx > 0 && propImpact.vx < 0.5,
+  'static obstacle contact must have very low normal rebound');
+assert.ok(Math.abs(propImpact.vz) < 1e-8,
+  'static obstacle friction must remove tangential sliding on a strong impact');
 assert.ok(Math.abs(flat.grade) < 1e-12, 'flat ground must have zero grade');
 assert.ok(Math.abs(flat.angle) < 1e-12, 'flat ground must have zero slope angle');
 assert.ok(Math.abs(flat.gravityAcceleration) < 1e-12, 'flat ground must have no longitudinal gravity force');
@@ -85,6 +99,12 @@ assert.equal(awdEnvelopeAtLimit.driveFactor,0,
   'engine torque must fade to zero at the sustainable drivetrain grade limit');
 assert.ok(awdEnvelopeAboveLimit.maxUphillSpeed < 1,
   'a powered vehicle must not carry high speed onto an impossible grade');
+assert.ok(vehicleUphillEnvelope({drive:'AWD'},awdLimit+Math.PI/180).maxUphillSpeed < 1,
+  'the uphill speed cap must engage immediately beyond the sustainable grade');
+assert.ok(vehicleUphillEnvelope({drive:'AWD'},awdLimit+12*Math.PI/180).maxUphillSpeed <= 0.25,
+  'a very excessive grade must reduce uphill motion to a crawl');
+
+
 assert.equal(vehicleUphillEnvelope({drive:'AWD'},0).maxUphillSpeed,Infinity,
   'level-road speed must remain unaffected by the grade envelope');
 assert.equal(availableLongitudinalTraction(uphill, -1), 0, 'negative grip must never create traction');
@@ -208,6 +228,29 @@ assert.ok(boostedHighApproach.forwardSpeed < 0.5,
   'boost must not sustain uphill motion above the AWD grade ceiling');
 assert.ok(boostedHighApproach.maxUpwardVelocity < 1.5,
   `a sustained steep climb must not turn into a vertical launch (vy=${boostedHighApproach.maxUpwardVelocity.toFixed(2)} m/s)`);
+
+// A vehicle must not bypass the climb ceiling by travelling across a steep
+// cross-slope: the controller follows the terrain gravity vector, not yaw alone.
+const crossSteepWorld = {
+  heightAt: (x) => x * 0.8,
+  surfaceHeightAt: (x) => x * 0.8,
+  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1, rolling: 0.08, speed: 1 }),
+  surfaceAt: () => 'asphalt',
+  environment: () => ({ grip: 1 }),
+  resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
+};
+const crossSlopeCar = new Car(awdSpec, null, 0, 0);
+crossSlopeCar.vx = 12; // rightward motion is uphill on this terrain plane
+let maximumCrossSlopeUphillTravel = 0;
+for (let frame = 0; frame < 36; frame++) {
+  crossSlopeCar.update(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, crossSteepWorld);
+  maximumCrossSlopeUphillTravel = Math.max(maximumCrossSlopeUphillTravel, crossSlopeCar.x);
+}
+assert.ok(crossSlopeCar.slopeTotalAngle > awdLimit,
+  'cross-slope test surface must exceed the AWD sustainable grade');
+assert.ok(maximumCrossSlopeUphillTravel < 4,
+  `diagonal uphill momentum must be scrubbed promptly (travel=${maximumCrossSlopeUphillTravel.toFixed(2)} m)`);
+
 
 // Steering must build angular velocity through tyre forces, not instantaneously
 // assign heading from the steering angle.
