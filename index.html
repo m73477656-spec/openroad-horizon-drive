@@ -262,7 +262,7 @@ function chooseCar(index){
  car=next;ui.setCar(car);ui.toast(`${spec.name} · ГОТОВ К СТАРТУ`);
 }
 ui.setCar(car);
-ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();vehicleCollisions.reset();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.pitch=car.roll=0;car.wheelCompression=[0,0,0,0];car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
+ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();vehicleCollisions.reset();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.resetDynamics?.();car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.pitch=car.roll=0;car.wheelCompression=[0,0,0,0];car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
 ui.onWeatherChange=(weatherId)=>{world.setWeather(weatherId);ui.toast(`ПОГОДА: ${WEATHER_TYPES.find(w=>w.id===weatherId)?.name||'ЯСНО'}`);};
 ui.onConfirm=chooseCar;
 ui.onClose=()=>{if(!started)return;paused=false;ui.hidePause();garageWasPause=false;requestGamePointerLock();};
@@ -271,7 +271,7 @@ ui.bindActions({
  onPause:()=>{togglePause();},
  onResume:()=>{paused=false;ui.hidePause();requestGamePointerLock();},
  onGarage:()=>{garageWasPause=paused;paused=true;releaseCameraMouse();ui.openGarage();syncPointerCursor();},
- onMenu:()=>{started=false;paused=false;traffic.invalidate();vehicleCollisions.reset();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.wheelCompression=[0,0,0,0];car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
+ onMenu:()=>{started=false;paused=false;traffic.invalidate();vehicleCollisions.reset();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.resetDynamics?.();car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.wheelCompression=[0,0,0,0];car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
 });
 
 function togglePause(){
@@ -324,7 +324,7 @@ function frameLoop(now){
  if(input.consume('freeLook')){if(freeLookActive)exitFreeLook();else if(started&&!paused&&!ui.garageOpen)requestCameraMouse();}
  if(input.consume('pause'))togglePause();
  if(input.consume('camera'))swapCamera();
- if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.pitch=car.roll=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
+ if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.resetDynamics?.();car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.pitch=car.roll=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
  if(input.consume('weather'))setWeather();
  input.decayMouseSteer(dt);const controls=input.read({includeMouse:!freeLookActive});
  // Free-look is a stable toggle: do not silently leave it after an idle timeout.
@@ -335,7 +335,7 @@ function frameLoop(now){
  if(!simulating&&!paused){
   // Keep the selected showcase car parked while the player chooses a map or vehicle.
   // The world, sky and weather continue animating behind the menu.
-  car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.boosting=false;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;
+  car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.boosting=false;car.resetDynamics?.();car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;
  }
  // Update time and weather first, then calculate one environment sample shared
  // by vehicle physics, AI traffic and every rendering pass in this frame.
@@ -2215,7 +2215,7 @@ __factories["src/vehicles/car.js"] = function(module, exports, __require) {
 const { MeshBuilder } = __require("src/rendering/mesh.js");
 const { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } = __require("src/core/math.js");
 const { modelMatrix } = __require("src/rendering/renderer.js");
-const { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, combinedSlipLateralLimit, combinedSlipLongitudinalLimit } = __require("src/vehicles/slope-physics.js");
+const { stepVehicleDynamics } = __require("src/vehicles/vehicle-physics.js");
 const { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } = __require("src/vehicles/vehicle-suspension.js");
 const { buildVehicleDetailMesh } = __require("src/vehicles/vehicle-geometry.js");
 function hexColor(hex) {
@@ -2564,8 +2564,9 @@ class Car {
   constructor(spec, visual, x = 0, z = 0) {
     this.spec = spec; this.visual = visual; this.x = x; this.z = z; this.y = 0; this.yaw = 0;
     this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.yawRate = 0; this.wheelSpin = 0;
-    this.frontTireSlipState = 0; this.rearTireSlipState = 0;
-    this.steer = 0; this.rpm = .12; this.gear = 1; this.nitro = 100; this.boosting = false;
+    this.wheelAngularSpeed=[0,0,0,0];this.wheelSlipRatio=[0,0,0,0];this.wheelSlipAngle=[0,0,0,0];
+    this.wheelNormalLoads=[0,0,0,0];this.wheelLongitudinalForces=[0,0,0,0];this.wheelLateralForces=[0,0,0,0];this.wheelSteeringAngles=[0,0,0,0];
+    this.steer = 0; this.steeringAngle=0; this.rpm = .12; this.engineRPM=850; this.gear = 1; this._shiftTimer=0; this._physicsInitialized=false; this.nitro = 100; this.boosting = false;
     this.bounce = 0; this.bounceVelocity = 0;
     this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
     this.pitch=0;this.roll=0;this.verticalVelocity=0;this.pitchVelocity=0;this.rollVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
@@ -2577,268 +2578,66 @@ class Car {
     this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;this.effectiveGrip=0;this.steeringAngle=0;this.frontSlipAngle=0;this.rearSlipAngle=0;this.frontLateralForce=0;this.rearLateralForce=0;
     this._parkedWheelMatrices=new Array(4);this._parkedWheelMatrixKeys=new Array(4).fill('');
   }
+  resetDynamics() {
+    this.vx=this.vz=this.forwardSpeed=this.sideSpeed=this.yawRate=this.collisionYawRate=0;
+    this.wheelSpin=0;this.steer=0;this.steeringAngle=0;
+    this.wheelAngularSpeed=[0,0,0,0];this.wheelSlipRatio=[0,0,0,0];this.wheelSlipAngle=[0,0,0,0];
+    this.wheelNormalLoads=[0,0,0,0];this.wheelLongitudinalForces=[0,0,0,0];this.wheelLateralForces=[0,0,0,0];this.wheelSteeringAngles=[0,0,0,0];
+    this.engineRPM=/electric|электр/i.test(String(this.spec?.design||'')+' '+String(this.spec?.type||''))?0:850;
+    this.rpm=this.engineRPM===0?0:.02;this.gear=1;this._shiftTimer=0;this._physicsInitialized=true;
+    this.speedKmh=0;this.lateralG=this.longitudinalG=0;this.tractionControl=0;this.absActive=false;
+    this.frontSlipAngle=this.rearSlipAngle=0;this.frontLateralForce=this.rearLateralForce=0;
+    this.effectiveGrip=0;this.availableTraction=this.availableDriveTraction=0;
+    this.boosting=false;this.bounce=0;this.collisionImpulse=0;this.collisionTimer=0;
+  }
   reset(world) {
-    this.x = 0; this.z = 0; this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015; this.yaw = 0;
-    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.yawRate = 0; this.collisionYawRate = 0; this.steer=0;this.steeringAngle=0;
-    this.frontTireSlipState = 0; this.rearTireSlipState = 0;this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100;
-    this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
+    this.x = 0; this.z = 0;
+    this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015;
+    this.yaw = 0;this.pitch=this.roll=0;this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;
+    this.resetDynamics();this.nitro=100;
+    this.wheelCompression=[0,0,0,0];this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;
+    this.slopeAngle=this.slopeGrade=this.slopeLateralGrade=this.slopeTotalAngle=this.slopeGravityAcceleration=0;
   }
   update(dt,input,world,frameEnvironment=null){
-    dt=Math.min(dt,.04);
-    const f0=[Math.sin(this.yaw),-Math.cos(this.yaw)],r0=[Math.cos(this.yaw),Math.sin(this.yaw)];
-    let fwd=this.vx*f0[0]+this.vz*f0[1],side=this.vx*r0[0]+this.vz*r0[1];
-    const speed=Math.abs(fwd);
-    const sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
-    const surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
-    // Bad weather should reduce the grip envelope, not turn every road into ice.
-    const weatherGrip=clamp(frameEnvironment?.grip??world.environment?.().grip??1,.82,1);
-    // Tune dry-road friction to the full car catalogue instead of capping almost
-    // every road car near 0.9g. Rain and snow still scale the surface coefficient.
-    // The catalogue is tuned for performance road tyres. Use a stronger dry
-    // baseline, then let weather and the sampled surface reduce it. The axle
-    // load and combined-slip limits still cap the actual force at each tyre.
-    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/8.4)*1.52,.32,1.8);
-    const slope=sampleVehicleSlope(world,this.x,this.z,this.yaw);
-    const groundedWheels=clamp(Number(this.suspensionTelemetry?.groundedWheels??4),0,4);
-    const groundedFraction=groundedWheels/4;
+    dt=Math.min(Math.max(0,Number.isFinite(dt)?dt:1/60),.04);
+    if(dt<=0)return;
+    const startX=this.x,startZ=this.z;
+    stepVehicleDynamics(this,dt,input,world,frameEnvironment);
 
-    const handbrake=!!input.handbrake,throttle=clamp(input.throttle||0,0,1)*(handbrake?0:1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1);
-    const brakeDemand=handbrake?1:brake;
-    const boost=!!input.boost&&!handbrake&&this.nitro>0&&throttle>.3;
-    this.boosting=boost;
-    // Compute steering demand before engine force so the driven axle cannot
-    // consume the entire friction budget and leave zero lateral grip.
-    this.steer=damp(this.steer,steer,14,dt);
-    const wheelBase=2.72;
-    const steeringAngle=vehicleSteeringAngle(this.steer,Math.hypot(fwd,side),grip,slope.normalAcceleration,wheelBase);
-    this.steeringAngle=steeringAngle;
-    const layout=String(this.spec.drive||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-    const driveDirection=throttle>0?1:(brake>0&&fwd<=.35?-1:(fwd<-.35?-1:1));
-    const uphillAngle=Math.max(0,slope.angle*driveDirection);
-    const climbEnvelope=vehicleUphillEnvelope(this.spec,uphillAngle);
-    const driveSlope=driveDirection===1?slope:{...slope,grade:-slope.grade};
-    const massFactor=1500/this.spec.mass;
-    const engineAcceleration=(5.4+this.spec.power/105)*massFactor*(1+(boost?.42:0)*this.spec.boost);
-    // The driven axle(s) can only use the normal load carried by those tyres.
-    // AWD shares torque in proportion to live axle load; FWD/RWD cannot borrow
-    // grip from an undriven axle.
-    const tireTraction=availableLongitudinalTraction(slope,grip)*groundedFraction;
-    let axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,
-      (engineAcceleration*throttle-20.5*brakeDemand+slope.gravityAcceleration*groundedFraction)*driveDirection);
-    const brakeFrontShare=clamp(axleLoads.frontShare+0.06,0.48,0.72);
-    const brakeFrontCapacity=this.spec.mass*slope.normalAcceleration*grip*axleLoads.frontShare*groundedFraction/brakeFrontShare;
-    const brakeRearCapacity=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction/(1-brakeFrontShare);
-    const brakeDeceleration=Math.min(20.5,tireTraction,brakeFrontCapacity/this.spec.mass,brakeRearCapacity/this.spec.mass);
-    const longitudinalGravity=slope.gravityAcceleration*groundedFraction;
-    const frontDriveShare=layout==='FWD'||layout.includes('FRONT')
-      ? 1
-      : layout.includes('AWD')||layout.includes('4WD')||layout.includes('4X4')
-        ? axleLoads.frontShare
-        : layout==='RWD'||layout.includes('REAR') ? 0 : 0.32;
-    const rearDriveShare=1-frontDriveShare;
-    const requestedLateralAcceleration=fwd*fwd*Math.tan(steeringAngle)/wheelBase;
-    const driveBudgetForLoads=loads=>{
-      const frontNormalLoad=this.spec.mass*slope.normalAcceleration*loads.frontShare*groundedFraction;
-      const rearNormalLoad=this.spec.mass*slope.normalAcceleration*loads.rearShare*groundedFraction;
-      const frontLateralDemand=this.spec.mass*requestedLateralAcceleration*loads.frontShare*groundedFraction;
-      const rearLateralDemand=this.spec.mass*requestedLateralAcceleration*loads.rearShare*groundedFraction;
-      const frontBudget=frontDriveShare>0
-        ? combinedSlipLongitudinalLimit(frontNormalLoad,grip,frontLateralDemand)*frontDriveShare/(frontDriveShare||1)
-        : 0;
-      const rearBudget=rearDriveShare>0
-        ? combinedSlipLongitudinalLimit(rearNormalLoad,grip,rearLateralDemand)*rearDriveShare/(rearDriveShare||1)
-        : 0;
-      return (frontBudget+rearBudget)/this.spec.mass;
-    };
-    let driveTractionLimit=driveBudgetForLoads(axleLoads);
-    let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit)*climbEnvelope.driveFactor;
-    // Recompute axle loads from net acceleration so weight transfer and the
-    // remaining combined-slip budget agree with the actual steering demand.
-    for(let iteration=0;iteration<3;iteration++){
-      const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brakeDemand+longitudinalGravity;
-      axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,netAcceleration*driveDirection);
-      driveTractionLimit=driveBudgetForLoads(axleLoads);
-      driveAcceleration=Math.min(engineAcceleration,driveTractionLimit)*climbEnvelope.driveFactor;
+    // Sweep the complete translated footprint so fast vehicles cannot tunnel
+    // through narrow world props between fixed physics substeps.
+    if(typeof world?.resolveVehicleCollision==='function'){
+      const travelX=this.x-startX,travelZ=this.z-startZ;
+      const travelDistance=Math.hypot(travelX,travelZ);
+      const collisionSteps=clamp(Math.ceil(travelDistance/(1.72*.55)),1,10);
+      let collision={x:this.x,z:this.z,vx:this.vx,vz:this.vz,hit:false,impact:0,type:''};
+      for(let index=1;index<=collisionSteps;index++){
+        const fraction=index/collisionSteps;
+        collision=world.resolveVehicleCollision(
+          startX+travelX*fraction,startZ+travelZ*fraction,this.vx,this.vz,1.72
+        )||collision;
+        if(collision.hit)break;
+      }
+      this.x=collision.x;this.z=collision.z;this.vx=collision.vx;this.vz=collision.vz;
+      if(collision.hit){this.collisionImpulse=Math.max(this.collisionImpulse,collision.impact||0);this.collisionTimer=.24;}
+      else this.collisionTimer=Math.max(0,this.collisionTimer-dt);
     }
-    this.effectiveGrip=grip;
-    this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
-    this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
-    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=climbEnvelope.driveFactor;this.slopeSpeedLimit=climbEnvelope.maxUphillSpeed;
-    this.surface=surfaceInfo.type;
-    // S is a brake while moving forward and becomes reverse drive below walking speed.
-    // W first brakes a reversing car to zero, then engages forward drive.
-    const speedBeforeDriverForce=fwd;
-    if(handbrake){
-      if(fwd>.35)fwd-=Math.min(fwd,brakeDeceleration*dt);
-      else if(fwd<-.35)fwd+=Math.min(-fwd,brakeDeceleration*dt);
-    }else if(throttle>0&&brake===0){
-      if(fwd<-.35)fwd+=Math.min(-fwd,driveAcceleration*throttle*dt);
-      else fwd+=driveAcceleration*throttle*dt;
-    }else if(brake>0&&throttle===0){
-      if(fwd>.35)fwd-=Math.min(fwd,brakeDeceleration*brake*dt);
-      else fwd-=driveAcceleration*.43*brake*dt;
-    }else if(throttle>0&&brake>0){
-      fwd*=Math.exp(-10*dt);
-    }else if(groundedWheels>=2&&Math.abs(fwd)>.001){
-      // Engine and rolling resistance should bring an unpowered car to rest
-      // on level ground instead of preserving momentum almost indefinitely.
-      // Keep this out of the airborne path; terrain gravity is applied below
-      // so downhill coasting still responds naturally to the slope.
-      const coastDeceleration=.65+Math.abs(fwd)*.035;
-      fwd=Math.sign(fwd)*Math.max(0,Math.abs(fwd)-coastDeceleration*dt);
-    }
-    if(Math.abs(fwd)<.10&&throttle===0&&brake===0)fwd=0;
-    const longitudinalInputAcceleration=(fwd-speedBeforeDriverForce)/Math.max(dt,0.001);
+    this.collisionImpulse=Math.max(0,(this.collisionImpulse||0)-dt*18);
+    const forward=[Math.sin(this.yaw),-Math.cos(this.yaw)];
+    const right=[Math.cos(this.yaw),Math.sin(this.yaw)];
+    this.forwardSpeed=this.vx*forward[0]+this.vz*forward[1];
+    this.sideSpeed=this.vx*right[0]+this.vz*right[1];
+    this.speedKmh=Math.round(Math.hypot(this.vx,this.vz)*3.6);
+    const finalSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
+    if(finalSurface?.type)this.surface=finalSurface.type;
 
-    // Ground gravity is tangent to the sampled surface only while tyres are in
-    // contact. Once airborne, world gravity acts vertically in the suspension
-    // integrator and the ground beneath the car no longer pulls it along a hill.
-    fwd+=slope.gravityAcceleration*groundedFraction*dt;
-    if(groundedWheels>=2&&climbEnvelope.excessAngle>0
-      &&fwd*driveDirection>climbEnvelope.maxUphillSpeed){
-      fwd=driveDirection*climbEnvelope.maxUphillSpeed;
-    }
-    const maxSpeed=this.spec.topSpeed/3.6*surfaceInfo.speed*(boost?1.045:1);
-    const reverseMax=Math.min(18,this.spec.topSpeed/3.6*.24);
-    fwd=clamp(fwd,-reverseMax,maxSpeed);
-    const airSpeed=Math.hypot(fwd,side);
-    const velocityDrag=Math.exp(-(surfaceInfo.rolling*groundedFraction+.00055*airSpeed)*dt);
-    fwd*=velocityDrag;
-    side*=velocityDrag;
-
-    // Dynamic bicycle model with a combined-slip friction budget. Cornering
-    // stiffness uses total contact-patch speed, not only forward speed: a car
-    // sliding sideways must still generate tyre force to recover.
-    const frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
-    const tyreSpeed=Math.hypot(fwd,side),speedFactor=clamp(tyreSpeed/2.5,0,1);
-    const travelSign=fwd<-.2?-1:1;
-    let yawVelocity=clamp((Number.isFinite(this.yawRate)?this.yawRate:0)+(Number.isFinite(this.collisionYawRate)?this.collisionYawRate:0),-1.8,1.8);
-    this.collisionYawRate=0;
-    const speedForSlip=Math.max(1.5,Math.abs(fwd));
-    const frontSlipTarget=Math.atan2(side+frontArm*yawVelocity,speedForSlip)-steeringAngle;
-    const rearSlipTarget=Math.atan2(side-rearArm*yawVelocity,speedForSlip);
-    // Tyre carcass relaxation prevents an instantaneous force step when the
-    // steering changes. The time constant shortens with wheel speed.
-    const relaxationRate=Math.max(2,tyreSpeed)/0.42;
-    this.frontTireSlipState=damp(this.frontTireSlipState||0,frontSlipTarget,relaxationRate,dt);
-    this.rearTireSlipState=damp(this.rearTireSlipState||0,rearSlipTarget,relaxationRate,dt);
-    const frontSlip=this.frontTireSlipState,rearSlip=this.rearTireSlipState;
-    const corneringStiffness=vehicleCorneringStiffness(this.spec,speedFactor);
-
-    // Allocate longitudinal tyre force to the axle that actually supplies it.
-    // Braking is load-proportional with a mild front bias; power follows FWD,
-    // RWD or the live normal-load split for AWD.
-    const brakeInput=(brake>0&&throttle===0||handbrake)&&Math.abs(speedBeforeDriverForce)>0.35;
-    let frontLongitudinalShare;
-    if(brakeInput){
-      frontLongitudinalShare=clamp(axleLoads.frontShare+0.06,0.48,0.72);
-    }else if(layout==='FWD'||layout.includes('FRONT')){
-      frontLongitudinalShare=1;
-    }else if(layout.includes('AWD')||layout.includes('4WD')||layout.includes('4X4')){
-      frontLongitudinalShare=axleLoads.frontShare;
-    }else if(layout==='RWD'||layout.includes('REAR')){
-      frontLongitudinalShare=0;
-    }else{
-      frontLongitudinalShare=0.32;
-    }
-    const longitudinalTireForce=this.spec.mass*longitudinalInputAcceleration;
-    const frontLongitudinalForce=longitudinalTireForce*frontLongitudinalShare;
-    const rearLongitudinalForce=longitudinalTireForce-frontLongitudinalForce;
-    const frontNormalLoad=this.spec.mass*slope.normalAcceleration*axleLoads.frontShare*groundedFraction;
-    const rearNormalLoad=this.spec.mass*slope.normalAcceleration*axleLoads.rearShare*groundedFraction;
-    const frontLateralLimit=combinedSlipLateralLimit(frontNormalLoad,grip,frontLongitudinalForce);
-    const rearLateralLimit=combinedSlipLateralLimit(rearNormalLoad,grip,rearLongitudinalForce);
-    const frontLateralForce=progressiveTireLateralForce(
-      frontSlip,corneringStiffness*axleLoads.frontShare,frontLateralLimit,travelSign
-    );
-    const rearLateralForce=progressiveTireLateralForce(
-      rearSlip,corneringStiffness*axleLoads.rearShare,rearLateralLimit,travelSign
-    );
-    this.frontSlipAngle=frontSlip;this.rearSlipAngle=rearSlip;
-    this.frontLateralForce=frontLateralForce;this.rearLateralForce=rearLateralForce;
-
-    // Front tyre forces act along the steered wheel plane, not the body axis.
-    const frontSideForce=frontLateralForce*Math.cos(steeringAngle)
-      +frontLongitudinalForce*Math.sin(steeringAngle);
-    const frontForwardForce=-frontLateralForce*Math.sin(steeringAngle);
-    side+=(frontSideForce+rearLateralForce)/this.spec.mass*dt;
-    fwd+=frontForwardForce/this.spec.mass*dt;
-    side+=slope.lateralGravityAcceleration*groundedFraction*dt;
-    // Ground contact scrubs residual sideways motion before it can build into
-    // a sustained slide. The effect fades when the vehicle leaves the surface.
-    side*=Math.exp(-((1.05+0.02*tyreSpeed)*groundedFraction)*dt);
-
-    const yawInertia=Math.max(1000,this.spec.mass*(this.suspensionSetup.length**2+this.suspensionSetup.width**2)/12);
-    const yawTorque=frontArm*frontSideForce-rearArm*rearLateralForce;
-    yawVelocity+=yawTorque/yawInertia*dt;
-    // Prevent the chassis from rotating faster than its forward motion can
-    // support. This is especially important during launch, when tyre forces
-    // otherwise can spin a nearly stationary car around its vertical axis.
-    // Limit low-speed yaw to a gentle, speed-proportional response. A large
-    // steering input at launch must not rotate the chassis faster than it can
-    // build forward speed; the cap opens up progressively for road-speed turns.
-    // At low speeds the old linear cap prevented an ordinary parking-lot turn.
-    // Let yaw build with speed, while the tyre/grip envelope limits high-speed rotation.
-    const speedForYawLimit=Math.abs(fwd);
-    const steeringYawLimit=0.04+speedForYawLimit*0.017;
-    const gripYawLimit=grip*slope.normalAcceleration*groundedFraction*0.92/Math.max(4,speedForYawLimit);
-    const physicalYawRateLimit=groundedFraction<0.25
-      ? 1.8
-      : Math.min(0.36,steeringYawLimit,gripYawLimit);
-    yawVelocity=clamp(yawVelocity,-physicalYawRateLimit,physicalYawRateLimit);
-    // Heading follows integrated tyre moment. There is deliberately no separate
-    // kinematic yaw-rate assist that can rotate the body faster than its velocity.
-    const velocityX=f0[0]*fwd+r0[0]*side,velocityZ=f0[1]*fwd+r0[1]*side;
-    this.yaw+=yawVelocity*dt;
-    this.yawRate=yawVelocity;
-    const f=[Math.sin(this.yaw),-Math.cos(this.yaw)],r=[Math.cos(this.yaw),Math.sin(this.yaw)];
-    fwd=velocityX*f[0]+velocityZ*f[1];side=velocityX*r[0]+velocityZ*r[1];
-    this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
-    this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
-    this.vx=f[0]*fwd+r[0]*side;this.vz=f[1]*fwd+r[1]*side;
-
-    // Collision solver only handles physical props. Open terrain remains freely drivable.
-    const travelX=this.vx*dt,travelZ=this.vz*dt,travelDistance=Math.hypot(travelX,travelZ);
-    const collisionSteps=clamp(Math.ceil(travelDistance/(1.72*.55)),1,10);
-    let collision={x:this.x+travelX,z:this.z+travelZ,vx:this.vx,vz:this.vz,hit:false,impact:0,type:''};
-    // Sweep the vehicle footprint along its frame displacement. This prevents a
-    // 400+ km/h car from skipping a thin pole or tree between discrete frames.
-    for(let step=1;step<=collisionSteps;step++){
-      const t=step/collisionSteps;
-      collision=world.resolveVehicleCollision(this.x+travelX*t,this.z+travelZ*t,this.vx,this.vz,1.72);
-      if(collision.hit)break;
-    }
-    this.x=collision.x;this.z=collision.z;this.vx=collision.vx;this.vz=collision.vz;
-    if(collision.hit){this.collisionImpulse=Math.max(this.collisionImpulse,collision.impact);this.collisionTimer=.22;}
-    else this.collisionTimer=Math.max(0,this.collisionTimer-dt);
-    this.collisionImpulse=Math.max(0,this.collisionImpulse-dt*18);
-    const nf=[Math.sin(this.yaw),-Math.cos(this.yaw)],nr=[Math.cos(this.yaw),Math.sin(this.yaw)];
-    fwd=this.vx*nf[0]+this.vz*nf[1];side=this.vx*nr[0]+this.vz*nr[1];
-    this.forwardSpeed=fwd;this.sideSpeed=side;
-    // Reuse the frame's single surface sample for effects/HUD. The next frame
-    // refreshes it at the post-collision position before applying tire forces.
-
-    // Each wheel now contributes its own spring/damper load and angular moment.
-    // The chassis solver then resolves any remaining overlap with the actual
-    // visible road/terrain heightfield instead of allowing the body to sink.
+    // The independently sprung four-corner chassis follows the same terrain
+    // samples used by the tyre contacts. Airborne angular momentum is preserved.
     stepFourWheelSuspension(this,world,dt,this.suspensionSetup);
     resolveChassisTerrainContacts(this,world,dt,this._chassisGroundPoints);
     refreshWheelSuspensionVisuals(this,world,this.suspensionSetup);
-    // The positional chassis solver can add a final contact impulse after the
-    // spring/damper step. If three or four tyres still support the car, cap that
-    // residual upward rebound so a sharp slope seam cannot launch the whole body.
-    // Once the car is genuinely airborne, this support-only clamp is disabled.
-    if((this.suspensionTelemetry?.groundedWheels||0)>=3&&this.verticalVelocity>0.85){
-      this.verticalVelocity=0.85;
-    }
+    if((this.suspensionTelemetry?.groundedWheels||0)>=3&&this.verticalVelocity>0.85)this.verticalVelocity=0.85;
     this.bounce=clamp(Math.abs(this.verticalVelocity)*.018,0,.16);
-    this.wheelSpin+=fwd/(this.visual?.wheelRadius||.405)*dt;
-    const gearSpeed=Math.abs(fwd*3.6);
-    this.gear=fwd<-.55?-1:gearSpeed<62?1:gearSpeed<112?2:gearSpeed<168?3:gearSpeed<228?4:gearSpeed<288?5:gearSpeed<360?6:7;
-    const gearTop=this.gear<0?54:[0,62,112,168,228,288,360,420][this.gear],rpmPos=clamp((gearSpeed-gearTop*.05)/(gearTop*.92),0,1);
-    this.rpm=clamp(.17+rpmPos*.78+(this.gear<0?brake:throttle)*.08,.12,1);
-    if(boost)this.nitro=Math.max(0,this.nitro-24*dt);else this.nitro=Math.min(100,this.nitro+4.8*dt);
-    this.speedKmh=Math.round(Math.abs(fwd)*3.6);
   }
   draw(renderer, _time, cockpit=false) {
     // The chassis follows the physical suspension pose only. A decorative
@@ -2851,7 +2650,7 @@ class Car {
     renderer.drawMesh(this.visual.details, base,{receiveShadow:false});
     renderer.drawMesh(this.visual.lights, base,{receiveShadow:false});
     for (const side of [-1, 1]) for (const axle of [-1, 1]) {
-      const x=side*.86,z=axle*1.43,steerAngle=axle<0?(this.steeringAngle||0):0;
+      const x=side*.86,z=axle*1.43,steerAngle=axle<0?(this.wheelSteeringAngles?.[(axle<0?2:0)+(side>0?1:0)]??this.steeringAngle??0):0;
       const compressionIndex=(axle<0?2:0)+(side>0?1:0);
       const localWheelY=(this.visual.wheelRadius||.405)+.015+(this.wheelCompression?.[compressionIndex]||0);
       // Wheels are children of the same body transform (including pitch and roll).
@@ -2980,248 +2779,29 @@ module.exports.CARS = CARS;
 
 };
 __factories["src/vehicles/slope-physics.js"] = function(module, exports, __require) {
-/**
- * Four-contact terrain sampling and gravity/traction terms for a vehicle.
- * Positive longitudinal grade means the surface rises in front of the vehicle.
- */
-const GRAVITY = 9.81;
-const VEHICLE_WHEELBASE = 2.72;
-const VEHICLE_CG_HEIGHT = 0.55;
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
+// Compatibility entry point. All live vehicle dynamics now reside in vehicle-physics.js.
+const { ackermannSteering: sourceAckermannSteering,
+  computeWheelNormalLoads: sourceComputeWheelNormalLoads,
+  magicFormula: sourceMagicFormula,
+  sampleVehicleRoadPlane: sourceSampleVehicleRoadPlane,
+  stepVehicleDynamics: sourceStepVehicleDynamics,
+  VEHICLE_DYNAMICS_CONSTANTS: sourceVehicleDynamicsConstants } = __require("src/vehicles/vehicle-physics.js");
 const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
 const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
-
-/** Convert normalized steering into a target lateral acceleration, then into
- * the corresponding road-wheel angle. The tyre model still determines the
- * actual response, so this is not a hidden yaw-rate controller. */
-function vehicleSteeringAngle(input, speed, grip, normalAcceleration = GRAVITY, wheelbase = VEHICLE_WHEELBASE) {
-  const steer = Number.isFinite(input) ? clamp(input, -1, 1) : 0;
-  const velocity = Number.isFinite(speed) ? Math.max(0, Math.abs(speed)) : 0;
-  const mu = Number.isFinite(grip) ? Math.max(0, grip) : 0;
-  const normal = Number.isFinite(normalAcceleration) ? Math.max(0, normalAcceleration) : GRAVITY;
-  const base = Number.isFinite(wheelbase) ? Math.max(1.5, wheelbase) : VEHICLE_WHEELBASE;
-  const requestedLateralAcceleration = steer * mu * normal * 0.98;
-  const wheelAngle = Math.atan(base * requestedLateralAcceleration / Math.max(9, velocity * velocity));
-  // Keep the front wheels near centre while launching. Large parking-speed
-  // steering angles create a sharp lateral impulse before the chassis is moving.
-  // Allow real parking-lot steering, then let the lateral-acceleration model
-  // progressively reduce road-wheel angle as speed rises.
-  const lowSpeedLock = 0.52 - 0.38 * clamp(velocity / 35, 0, 1);
-  return clamp(wheelAngle, -lowSpeedLock, lowSpeedLock);
-}
-
-/** Remaining lateral tyre capacity after longitudinal force uses part of the
- * contact patch friction budget (a friction-circle approximation). */
-function combinedSlipLateralLimit(normalLoad, grip, longitudinalForce = 0) {
-  const load = Number.isFinite(normalLoad) ? Math.max(0, normalLoad) : 0;
-  const mu = Number.isFinite(grip) ? Math.max(0, grip) : 0;
-  const capacity = load * mu;
-  const usedLongitudinal = clamp(
-    Number.isFinite(longitudinalForce) ? Math.abs(longitudinalForce) : 0,
-    0,
-    capacity
-  );
-  return Math.sqrt(Math.max(0, capacity * capacity - usedLongitudinal * usedLongitudinal));
-}
-
-/** Remaining longitudinal tyre capacity after the requested lateral force is reserved. */
-function combinedSlipLongitudinalLimit(normalLoad, grip, lateralForce = 0) {
-  const load = Number.isFinite(normalLoad) ? Math.max(0, normalLoad) : 0;
-  const mu = Number.isFinite(grip) ? Math.max(0, grip) : 0;
-  const capacity = load * mu;
-  const usedLateral = clamp(
-    Number.isFinite(lateralForce) ? Math.abs(lateralForce) : 0,
-    0,
-    capacity
-  );
-  return Math.sqrt(Math.max(0, capacity * capacity - usedLateral * usedLateral));
-}
-
-/** Cornering stiffness scales with vehicle mass and the catalogue handling stat. */
-function vehicleCorneringStiffness(spec = {}, speedFactor = 1) {
-  const mass = Number.isFinite(spec?.mass) ? Math.max(500, spec.mass) : 1500;
-  const handling = Number.isFinite(spec?.handling) ? clamp(spec.handling / 8.5, 0.9, 1.18) : 1;
-  const speed = Number.isFinite(speedFactor) ? clamp(speedFactor, 0, 1) : 0;
-  return mass * 110 * handling * speed;
-}
-
-/** Progressive tyre saturation keeps breakaway smooth instead of hard-clipping
- * the lateral force at the friction limit. The linear slope near zero is 1. */
-function progressiveTireLateralForce(slipAngle, corneringStiffness, forceLimit, travelSign = 1) {
-  const stiffness = Number.isFinite(corneringStiffness) ? Math.max(0, corneringStiffness) : 0;
-  const limit = Number.isFinite(forceLimit) ? Math.max(0, forceLimit) : 0;
-  const slip = Number.isFinite(slipAngle) ? slipAngle : 0;
-  const direction = travelSign < 0 ? -1 : 1;
-  if (limit <= 1e-6 || stiffness <= 0) return 0;
-  const requestedForce = -stiffness * slip * direction;
-  return limit * Math.tanh(requestedForce / limit);
-}
-
-const DEG = Math.PI / 180;
-const CLIMB_LIMITS = Object.freeze({ awd: 36 * DEG, rwd: 30 * DEG, fwd: 27 * DEG, offroad: 42 * DEG });
-
-/** Maximum sustainable forward grade for the vehicle's tyre/drivetrain setup. */
-function vehicleMaximumClimbAngle(spec = {}) {
-  const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const design = String(spec?.design || '').toLowerCase();
-  const description = `${design} ${spec?.type || ''} ${spec?.name || ''}`.toLowerCase();
-  const offroad = /offroad|off-road|rally|4x4|suv|внедорож|ралли/.test(description);
-  if (offroad && (layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4'))) return CLIMB_LIMITS.offroad;
-  if (layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')) return CLIMB_LIMITS.awd;
-  if (layout === 'FWD' || layout.includes('FRONT')) return CLIMB_LIMITS.fwd;
-  if (layout === 'RWD' || layout.includes('REAR')) return CLIMB_LIMITS.rwd;
-  return 22 * DEG;
-}
-
-/**
- * Remove drive torque before the sustainable grade and cap momentum on an
- * impossible powered climb. The envelope is independent of engine power/nitro:
- * boost cannot manufacture tyre normal load or extra friction.
- */
-function vehicleUphillEnvelope(spec, uphillAngle) {
-  const angle = Number.isFinite(uphillAngle) ? Math.max(0, uphillAngle) : 0;
-  const maximumAngle = vehicleMaximumClimbAngle(spec);
-  const fadeStart = maximumAngle - 4 * DEG;
-  const t = clamp((angle - fadeStart) / (maximumAngle - fadeStart), 0, 1);
-  const smooth = t * t * (3 - 2 * t);
-  const excess = Math.max(0, angle - maximumAngle);
-  // A hard ceiling: above the vehicle's rated angle, powered and carried
-  // uphill motion are both stopped. The car may roll back under gravity.
-  const maxUphillSpeed = excess > 0 ? 0 : Infinity;
-  return {
-    maximumAngle,
-    driveFactor: 1 - smooth,
-    maxUphillSpeed,
-    excessAngle: excess
-  };
-}
-
-/** Keep gravity-driven speed under control on steep descents.
- * Below 20 degrees the normal vehicle speed envelope is unchanged; the
- * limit then fades smoothly toward a controllable crawl on very steep faces. */
-function vehicleDownhillSpeedLimit(spec = {}, slopeAngle = 0) {
-  const angle = Number.isFinite(slopeAngle) ? Math.max(0, slopeAngle) : 0;
-  const fadeStart = 32 * DEG;
-  const fullControl = 58 * DEG;
-  if (angle <= fadeStart) return Infinity;
-  const t = clamp((angle - fadeStart) / (fullControl - fadeStart), 0, 1);
-  const smooth = t * t * (3 - 2 * t);
-  const handling = Number.isFinite(spec?.handling) ? clamp(spec.handling / 8.5, 0.94, 1.04) : 1;
-  return (30 - 16 * smooth) * handling;
-}
-
-function sampleHeight(world, x, z, yaw) {
-  let height;
-  if (typeof world?.surfaceHeightAt === 'function') height = world.surfaceHeightAt(x, z, yaw);
-  if (!Number.isFinite(height) && typeof world?.heightAt === 'function') height = world.heightAt(x, z);
-  return Number.isFinite(height) ? height : 0;
-}
-
-/** Fit a local surface plane from the four tyre contact patches. */
-function sampleVehicleSlope(
-  world, x, z, yaw,
-  halfLength = VEHICLE_CONTACT_HALF_LENGTH,
-  halfWidth = VEHICLE_CONTACT_HALF_WIDTH
-) {
-  const longitudinal = Number.isFinite(halfLength) ? Math.max(.25, Math.abs(halfLength)) : VEHICLE_CONTACT_HALF_LENGTH;
-  const lateral = Number.isFinite(halfWidth) ? Math.max(.25, Math.abs(halfWidth)) : VEHICLE_CONTACT_HALF_WIDTH;
-  const safeYaw = Number.isFinite(yaw) ? yaw : 0;
-  const safeX = Number.isFinite(x) ? x : 0, safeZ = Number.isFinite(z) ? z : 0;
-  const forwardX = Math.sin(safeYaw), forwardZ = -Math.cos(safeYaw);
-  const rightX = Math.cos(safeYaw), rightZ = Math.sin(safeYaw);
-  const pointHeight = (along, across) => sampleHeight(
-    world,
-    safeX + forwardX * along + rightX * across,
-    safeZ + forwardZ * along + rightZ * across,
-    safeYaw
-  );
-
-  const rearLeft = pointHeight(-longitudinal, -lateral);
-  const rearRight = pointHeight(-longitudinal, lateral);
-  const frontLeft = pointHeight(longitudinal, -lateral);
-  const frontRight = pointHeight(longitudinal, lateral);
-  const rearHeight = (rearLeft + rearRight) * .5;
-  const frontHeight = (frontLeft + frontRight) * .5;
-  const leftHeight = (rearLeft + frontLeft) * .5;
-  const rightHeight = (rearRight + frontRight) * .5;
-  const grade = (frontHeight - rearHeight) / (longitudinal * 2);
-  const lateralGrade = (rightHeight - leftHeight) / (lateral * 2);
-
-  // The local plane normal accounts for both gradients, reducing normal load
-  // on diagonal slopes rather than considering only the vehicle's forward axis.
-  const gradientMagnitude = Math.sqrt(1 + grade * grade + lateralGrade * lateralGrade);
-  const normalAcceleration = GRAVITY / gradientMagnitude;
-  return {
-    grade,
-    angle: Math.atan(grade),
-    lateralGrade,
-    lateralAngle: Math.atan(lateralGrade),
-    totalAngle: Math.atan(Math.hypot(grade, lateralGrade)),
-    gravityAcceleration: -GRAVITY * grade / gradientMagnitude,
-    lateralGravityAcceleration: -GRAVITY * lateralGrade / gradientMagnitude,
-    normalAcceleration,
-    contactHeights: [rearLeft, rearRight, frontLeft, frontRight]
-  };
-}
-
-/**
- * Estimate axle normal-load distribution on an incline, including longitudinal
- * weight transfer from acceleration/braking. AWD can use both axle loads;
- * single-axle drivetrains are limited to the load on their driven axle.
- */
-function vehicleAxleLoadDistribution(spec, slope, longitudinalAcceleration = 0) {
-  const grade = Number.isFinite(slope?.grade) ? slope.grade : 0;
-  const acceleration = Number.isFinite(longitudinalAcceleration)
-    ? clamp(longitudinalAcceleration, -15, 15)
-    : 0;
-  const slopeTransfer = grade * VEHICLE_CG_HEIGHT / VEHICLE_WHEELBASE;
-  const accelerationTransfer = acceleration * VEHICLE_CG_HEIGHT / (VEHICLE_WHEELBASE * GRAVITY);
-  const frontShare = clamp(0.52 - slopeTransfer - accelerationTransfer, 0.12, 0.88);
-  const rearShare = 1 - frontShare;
-  const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const drivenShare = layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')
-    ? 1
-    : layout === 'FWD' || layout.includes('FRONT')
-      ? frontShare
-      : layout === 'RWD' || layout.includes('REAR')
-        ? rearShare
-        : 0.68;
-  return { frontShare, rearShare, drivenShare };
-}
-
-/**
- * Return tyre-limited acceleration. driveFactor is the share of total tyre
- * normal load available to the driven axle(s); braking uses the default 1.
- */
-function availableLongitudinalTraction(slope, grip, driveFactor = 1) {
-  const normal = Number.isFinite(slope?.normalAcceleration) ? Math.max(0, slope.normalAcceleration) : GRAVITY;
-  const coefficient = Number.isFinite(grip) ? Math.max(0, grip) : 0;
-  const drivenShare = Number.isFinite(driveFactor) ? Math.max(0, Math.min(1, driveFactor)) : 1;
-  return normal * coefficient * drivenShare;
-}
-
-const VEHICLE_SLOPE_CONSTANTS = Object.freeze({
-  gravity: GRAVITY,
-  contactHalfLength: VEHICLE_CONTACT_HALF_LENGTH,
-  contactHalfWidth: VEHICLE_CONTACT_HALF_WIDTH
-});
+const ackermannSteering = sourceAckermannSteering;
+const computeWheelNormalLoads = sourceComputeWheelNormalLoads;
+const magicFormula = sourceMagicFormula;
+const sampleVehicleRoadPlane = sourceSampleVehicleRoadPlane;
+const stepVehicleDynamics = sourceStepVehicleDynamics;
+const VEHICLE_DYNAMICS_CONSTANTS = sourceVehicleDynamicsConstants;
 module.exports.VEHICLE_CONTACT_HALF_LENGTH = VEHICLE_CONTACT_HALF_LENGTH;
 module.exports.VEHICLE_CONTACT_HALF_WIDTH = VEHICLE_CONTACT_HALF_WIDTH;
-module.exports.vehicleSteeringAngle = vehicleSteeringAngle;
-module.exports.combinedSlipLateralLimit = combinedSlipLateralLimit;
-module.exports.combinedSlipLongitudinalLimit = combinedSlipLongitudinalLimit;
-module.exports.vehicleCorneringStiffness = vehicleCorneringStiffness;
-module.exports.progressiveTireLateralForce = progressiveTireLateralForce;
-module.exports.vehicleMaximumClimbAngle = vehicleMaximumClimbAngle;
-module.exports.vehicleUphillEnvelope = vehicleUphillEnvelope;
-module.exports.vehicleDownhillSpeedLimit = vehicleDownhillSpeedLimit;
-module.exports.sampleVehicleSlope = sampleVehicleSlope;
-module.exports.vehicleAxleLoadDistribution = vehicleAxleLoadDistribution;
-module.exports.availableLongitudinalTraction = availableLongitudinalTraction;
-module.exports.VEHICLE_SLOPE_CONSTANTS = VEHICLE_SLOPE_CONSTANTS;
+module.exports.ackermannSteering = ackermannSteering;
+module.exports.computeWheelNormalLoads = computeWheelNormalLoads;
+module.exports.magicFormula = magicFormula;
+module.exports.sampleVehicleRoadPlane = sampleVehicleRoadPlane;
+module.exports.stepVehicleDynamics = stepVehicleDynamics;
+module.exports.VEHICLE_DYNAMICS_CONSTANTS = VEHICLE_DYNAMICS_CONSTANTS;
 
 };
 __factories["src/vehicles/vehicle-cache.js"] = function(module, exports, __require) {
@@ -3242,12 +2822,15 @@ function visualFor(gl, spec) {
 
 const VEHICLE_STATE_FIELDS = [
   'y','yaw','yawRate','collisionYawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh',
-  'wheelSpin','steer','pitch','roll','verticalVelocity','pitchVelocity','rollVelocity','gear','rpm',
-  'collisionImpulse','collisionTimer'
+  'wheelSpin','steer','steeringAngle','pitch','roll','verticalVelocity','pitchVelocity','rollVelocity',
+  'gear','rpm','engineRPM','_shiftTimer','_physicsInitialized','collisionImpulse','collisionTimer'
 ];
 
 function copyVehicleState(next, old) {
   for (const key of VEHICLE_STATE_FIELDS) next[key] = old[key];
+  for (const key of ['wheelAngularSpeed','wheelSlipRatio','wheelSlipAngle','wheelNormalLoads','wheelLongitudinalForces','wheelLateralForces','wheelSteeringAngles']) {
+    next[key] = [...(old[key] || [0,0,0,0])];
+  }
   next.wheelCompression = [...old.wheelCompression];
   next.wheelSurfaceHeights = [...old.wheelSurfaceHeights];
   next._suspensionCompression = [...(old._suspensionCompression||old.wheelCompression)];
@@ -3657,6 +3240,546 @@ function buildVehicleDetailMesh(gl, spec, design, shape) {
   return builder.toMesh(gl);
 }
 module.exports.buildVehicleDetailMesh = buildVehicleDetailMesh;
+
+};
+__factories["src/vehicles/vehicle-physics.js"] = function(module, exports, __require) {
+const GRAVITY = 9.81;
+const AIR_DENSITY = 1.225;
+const WHEELBASE = 2.86;
+const TRACK_WIDTH = 1.72;
+const CG_HEIGHT = 0.55;
+const FRONT_STATIC_SHARE = 0.52;
+const WHEEL_INERTIA = 1.55;
+const WHEEL_LAYOUT = Object.freeze([
+  { x: -TRACK_WIDTH * 0.5, z: WHEELBASE * 0.5, front: false, left: true },
+  { x:  TRACK_WIDTH * 0.5, z: WHEELBASE * 0.5, front: false, left: false },
+  { x: -TRACK_WIDTH * 0.5, z: -WHEELBASE * 0.5, front: true, left: true },
+  { x:  TRACK_WIDTH * 0.5, z: -WHEELBASE * 0.5, front: true, left: false }
+]);
+const GEAR_RATIOS = Object.freeze([3.18, 2.19, 1.61, 1.26, 0.98, 0.76]);
+const SPEC_TUNING = new WeakMap();
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+function finite(value, fallback = 0) {
+  return Number.isFinite(value) ? value : fallback;
+}
+function signOr(value, fallback = 1) {
+  return Math.abs(value) > 1e-5 ? Math.sign(value) : fallback;
+}
+function moveToward(current, target, amount) {
+  if (current < target) return Math.min(target, current + amount);
+  return Math.max(target, current - amount);
+}
+function surfaceHeight(world, x, z, yaw) {
+  const height = typeof world?.surfaceHeightAt === 'function'
+    ? world.surfaceHeightAt(x, z, yaw)
+    : world?.heightAt?.(x, z);
+  return Number.isFinite(height) ? height : 0;
+}
+
+/**
+ * Pacejka-shaped, normalized tyre-force curve. It is not a fitted road-tyre
+ * Magic Formula data set; it gives a smooth, odd-symmetric force curve with a
+ * configurable peak and a progressive post-peak fall-off.
+ */
+function magicFormula(slip, stiffness, shape, curvature) {
+  const x = clamp(finite(slip), -5, 5) * Math.max(0, finite(stiffness));
+  const curved = x - finite(curvature) * (x - Math.atan(x));
+  return Math.sin(Math.max(0, finite(shape)) * Math.atan(curved));
+}
+
+/** Fit the local road plane from four wheel contact samples. */
+function sampleVehicleRoadPlane(world, x, z, yaw) {
+  const safeYaw = finite(yaw);
+  const forwardX = Math.sin(safeYaw);
+  const forwardZ = -Math.cos(safeYaw);
+  const rightX = Math.cos(safeYaw);
+  const rightZ = Math.sin(safeYaw);
+  const sample = (longitudinal, lateral) => surfaceHeight(
+    world,
+    finite(x) + forwardX * longitudinal + rightX * lateral,
+    finite(z) + forwardZ * longitudinal + rightZ * lateral,
+    safeYaw
+  );
+  const rearLeft = sample(-WHEELBASE * 0.5, -TRACK_WIDTH * 0.5);
+  const rearRight = sample(-WHEELBASE * 0.5, TRACK_WIDTH * 0.5);
+  const frontLeft = sample(WHEELBASE * 0.5, -TRACK_WIDTH * 0.5);
+  const frontRight = sample(WHEELBASE * 0.5, TRACK_WIDTH * 0.5);
+  const rear = (rearLeft + rearRight) * 0.5;
+  const front = (frontLeft + frontRight) * 0.5;
+  const left = (rearLeft + frontLeft) * 0.5;
+  const right = (rearRight + frontRight) * 0.5;
+  const grade = (front - rear) / WHEELBASE;
+  const lateralGrade = (right - left) / TRACK_WIDTH;
+  const normalLength = Math.sqrt(1 + grade * grade + lateralGrade * lateralGrade);
+  const normalY = 1 / normalLength;
+  return {
+    grade,
+    lateralGrade,
+    angle: Math.atan(grade),
+    lateralAngle: Math.atan(lateralGrade),
+    totalAngle: Math.atan(Math.hypot(grade, lateralGrade)),
+    normalY,
+    gravityForward: -GRAVITY * grade * normalY,
+    gravityRight: -GRAVITY * lateralGrade * normalY,
+    contactHeights: [rearLeft, rearRight, frontLeft, frontRight]
+  };
+}
+
+/** Return per-corner normal loads after longitudinal and lateral load transfer. */
+function computeWheelNormalLoads({
+  mass = 1500,
+  normalY = 1,
+  longitudinalAcceleration = 0,
+  lateralAcceleration = 0,
+  downforce = 0,
+  grounded = [true, true, true, true]
+} = {}) {
+  const vehicleMass = Math.max(1, finite(mass, 1500));
+  const total = Math.max(0, vehicleMass * GRAVITY * clamp(finite(normalY, 1), 0.05, 1) + Math.max(0, finite(downforce)));
+  const longitudinalTransfer = vehicleMass * clamp(finite(longitudinalAcceleration), -18, 18)
+    * CG_HEIGHT / WHEELBASE;
+  const lateralTransfer = vehicleMass * clamp(finite(lateralAcceleration), -18, 18)
+    * CG_HEIGHT / TRACK_WIDTH;
+  const frontTotal = clamp(total * FRONT_STATIC_SHARE - longitudinalTransfer, 0, total);
+  const rearTotal = total - frontTotal;
+  const result = WHEEL_LAYOUT.map((wheel, index) => {
+    if (!grounded[index]) return 0;
+    const axleLoad = wheel.front ? frontTotal : rearTotal;
+    const lateralShare = wheel.left ? lateralTransfer : -lateralTransfer;
+    return Math.max(0, axleLoad * 0.5 + lateralShare * 0.5);
+  });
+  const sum = result.reduce((value, load) => value + load, 0);
+  if (sum > total && sum > 0) {
+    const scale = total / sum;
+    for (let i = 0; i < result.length; i++) result[i] *= scale;
+  }
+  return result;
+}
+
+/** Speed-sensitive rack angle plus exact inner/outer Ackermann front wheel angles. */
+function ackermannSteering(input, speed, wheelbase = WHEELBASE, track = TRACK_WIDTH) {
+  const steer = clamp(finite(input), -1, 1);
+  const velocity = Math.abs(finite(speed));
+  const fade = clamp(velocity / 62, 0, 1);
+  const maximum = (34 - 25 * Math.pow(fade, 0.72)) * Math.PI / 180;
+  const center = steer * maximum;
+  if (Math.abs(center) < 1e-5) return { center: 0, wheels: [0, 0, 0, 0] };
+  const radius = Math.max(1, Math.max(1.5, wheelbase) / Math.tan(Math.abs(center)));
+  const inner = Math.atan(Math.max(1.5, wheelbase) / Math.max(0.35, radius - Math.max(0.5, track) * 0.5));
+  const outer = Math.atan(Math.max(1.5, wheelbase) / (radius + Math.max(0.5, track) * 0.5));
+  const left = steer > 0 ? outer : -inner;
+  const right = steer > 0 ? inner : -outer;
+  return { center, wheels: [0, 0, left, right] };
+}
+
+function getTuning(spec = {}) {
+  if (spec && typeof spec === 'object' && SPEC_TUNING.has(spec)) return SPEC_TUNING.get(spec);
+  const powerW = Math.max(35_000, finite(spec.power, 500) * 745.7);
+  const electric = /electric|электр/i.test(String(spec.design || '') + ' ' + String(spec.type || ''));
+  const redlineRPM = electric ? 13_500 : 7_200;
+  const peakRPM = electric ? 7_000 : 5_850;
+  const peakTorque = powerW / (peakRPM * Math.PI * 2 / 60) * 1.12;
+  const wheelRadius = clamp(finite(spec.wheelRadius, 0.36), 0.30, 0.42);
+  const topSpeed = clamp(finite(spec.topSpeed, 280) / 3.6, 40, 125);
+  const finalDrive = (redlineRPM * Math.PI * 2 / 60)
+    / (Math.max(1, topSpeed / wheelRadius) * GEAR_RATIOS[GEAR_RATIOS.length - 1]);
+  const design = String(spec.design || spec.type || '').toLowerCase();
+  const downforceArea = /track|hyper|prototype|wedge|race|трек|гипер/.test(design) ? 0.92 : 0.48;
+  const cdArea = clamp(2 * powerW * 0.86 / (AIR_DENSITY * topSpeed ** 3), 0.42, 1.72);
+  const tuning = {
+    powerW,
+    redlineRPM,
+    peakRPM,
+    peakTorque,
+    idleRPM: electric ? 0 : 850,
+    electric,
+    finalDrive: clamp(finalDrive, 2.2, electric ? 8.5 : 5.6),
+    downforceArea,
+    cdArea,
+    wheelRadius,
+    mass: Math.max(650, finite(spec.mass, 1500)),
+    handling: clamp(finite(spec.handling, 8.5) / 8.5, 0.78, 1.22),
+    drive: String(spec.drive || 'RWD').toUpperCase()
+  };
+  if (spec && typeof spec === 'object') SPEC_TUNING.set(spec, tuning);
+  return tuning;
+}
+
+function readSurface(world, x, z, yaw) {
+  const info = world?.surfaceInfoAt?.(x, z, yaw);
+  if (info) return info;
+  const type = world?.surfaceAt?.(x, z, yaw) || 'asphalt';
+  const fallback = {
+    asphalt: { grip: 1.08, rolling: 0.016 },
+    shoulder: { grip: 0.94, rolling: 0.035 },
+    gravel: { grip: 0.78, rolling: 0.045 },
+    grass: { grip: 0.72, rolling: 0.06 },
+    forest: { grip: 0.66, rolling: 0.07 },
+    sand: { grip: 0.58, rolling: 0.11 }
+  };
+  return { type, ...(fallback[type] || fallback.grass) };
+}
+
+function groundedMask(car, world) {
+  const compression = car.wheelCompression || car._suspensionCompression;
+  if (car._suspensionInitialized === true && Array.isArray(compression) && compression.length >= 4) {
+    return WHEEL_LAYOUT.map((_, index) => finite(compression[index], -0.18) > -0.172);
+  }
+  if (finite(car.suspensionTelemetry?.groundedWheels) > 0) {
+    return WHEEL_LAYOUT.map(() => true);
+  }
+  const ground = surfaceHeight(world, finite(car.x), finite(car.z), finite(car.yaw));
+  return WHEEL_LAYOUT.map(() => Math.abs(finite(car.y) - (ground - 0.015)) < 0.8);
+}
+
+function drivenWheelShares(layout) {
+  const drive = String(layout || '').replace(/[^A-Z0-9]/g, '');
+  if (drive.includes('AWD') || drive.includes('4WD') || drive.includes('4X4')) return [0.25, 0.25, 0.25, 0.25];
+  if (drive === 'FWD' || drive.includes('FRONT')) return [0, 0, 0.5, 0.5];
+  return [0.5, 0.5, 0, 0];
+}
+
+function tyreGrip(surface, weatherGrip, vehicleGrip) {
+  const surfaceMu = Math.max(0.2, finite(surface.grip, 1));
+  // Weather changes the limit, but does not collapse a normal road into ice.
+  const weatherFactor = 0.55 + 0.45 * clamp(finite(weatherGrip, 1), 0, 1);
+  // Performance road tyres need a dry peak close to a real semi-slick tyre.
+  // Weather still scales that peak down; the floor prevents a paved surface
+  // from becoming an uncontrollable zero-grip plane in heavy precipitation.
+  return clamp(surfaceMu * (Math.max(5, finite(vehicleGrip, 8.5)) / 8.5) * 1.56 * weatherFactor, 0.42, 1.85);
+}
+
+function integrateWheelRotation(car, index, driveTorque, brakeTorque, step, radius, longitudinalSpeed) {
+  const omega = finite(car.wheelAngularSpeed[index]);
+  const oldForce = finite(car.wheelLongitudinalForces[index]);
+  const brakeSign = signOr(omega, signOr(longitudinalSpeed));
+  const wheelTorque = driveTorque - brakeTorque * brakeSign - oldForce * radius;
+  const next = clamp(omega + wheelTorque / WHEEL_INERTIA * step, -420, 420);
+  car.wheelAngularSpeed[index] = next;
+  return next;
+}
+
+function engineTorqueAtRPM(tuning, rpm) {
+  if (tuning.idleRPM === 0) {
+    const normalized = clamp(rpm / tuning.peakRPM, 0, 1.25);
+    return tuning.peakTorque * (normalized <= 0.78 ? 1 : clamp(1 - (normalized - 0.78) * 1.4, 0.25, 1));
+  }
+  const normalized = clamp(rpm / tuning.peakRPM, 0.12, 1.25);
+  let curve = 0.72 + 0.28 * Math.sin(Math.min(1, normalized) * Math.PI * 0.5);
+  if (normalized > 1) curve *= clamp(1 - (normalized - 1) * 0.55, 0.82, 1);
+  return tuning.peakTorque * curve;
+}
+
+function chooseGear(car, tuning, speed, engineRPM, reverse, step) {
+  if (tuning.electric && !reverse) { car.gear = 1; car._shiftTimer = 0; return GEAR_RATIOS[GEAR_RATIOS.length - 1]; }
+  if (reverse) {
+    car.gear = -1;
+    car._shiftTimer = Math.max(0, finite(car._shiftTimer) - step);
+    return -2.85;
+  }
+  if (car.gear < 1 || car.gear > GEAR_RATIOS.length) car.gear = 1;
+  car._shiftTimer = Math.max(0, finite(car._shiftTimer) - step);
+  if (car._shiftTimer <= 0) {
+    if (engineRPM > tuning.redlineRPM * 0.94 && car.gear < GEAR_RATIOS.length && speed > 5) {
+      car.gear++;
+      car._shiftTimer = 0.14;
+    } else if (engineRPM < tuning.peakRPM * 0.46 && car.gear > 1 && speed < 52) {
+      car.gear--;
+      car._shiftTimer = 0.12;
+    }
+  }
+  return GEAR_RATIOS[car.gear - 1];
+}
+
+/**
+ * Four-wheel rigid-body vehicle dynamics.
+ *
+ * Each contact patch has its own slip ratio, slip angle, wheel inertia, brake
+ * torque, normal load and combined-slip tyre force. The chassis receives the
+ * four forces and moments; yaw is integrated from tyre torque, never assigned
+ * from the steering angle.
+ */
+function stepVehicleDynamics(car, dt, input, world, frameEnvironment = null) {
+  if (!car || !world) return;
+  const frameTime = clamp(finite(dt, 1 / 60), 0, 0.04);
+  if (frameTime <= 0) return;
+  const tuning = car._physicsTuning && car._physicsTuningSpec === car.spec
+    ? car._physicsTuning
+    : (car._physicsTuningSpec = car.spec, car._physicsTuning = getTuning({ ...car.spec, wheelRadius: car.visual?.wheelRadius || car.suspensionSetup?.wheelRadius || 0.36 }));
+  const mass = Math.max(650, finite(car.spec?.mass, tuning.mass));
+  const radius = clamp(finite(car.visual?.wheelRadius, tuning.wheelRadius), 0.30, 0.42);
+  const controls = input || {};
+  const throttleInput = clamp(finite(controls.throttle), 0, 1);
+  const brakeInput = clamp(finite(controls.brake), 0, 1);
+  const handbrake = controls.handbrake === true;
+  const driveShares = drivenWheelShares(car.spec?.drive);
+  const worldEnvironment = frameEnvironment || world.environment?.() || { grip: 1 };
+  const weatherGrip = finite(worldEnvironment.grip, 1);
+  const substeps = clamp(Math.ceil(frameTime / (1 / 240)), 1, 12);
+  const step = frameTime / substeps;
+
+  if (!Array.isArray(car.wheelAngularSpeed) || car.wheelAngularSpeed.length !== 4) car.wheelAngularSpeed = [0, 0, 0, 0];
+  if (!Array.isArray(car.wheelSlipRatio) || car.wheelSlipRatio.length !== 4) car.wheelSlipRatio = [0, 0, 0, 0];
+  if (!Array.isArray(car.wheelSlipAngle) || car.wheelSlipAngle.length !== 4) car.wheelSlipAngle = [0, 0, 0, 0];
+  if (!Array.isArray(car.wheelNormalLoads) || car.wheelNormalLoads.length !== 4) car.wheelNormalLoads = [0, 0, 0, 0];
+  if (!Array.isArray(car.wheelLongitudinalForces) || car.wheelLongitudinalForces.length !== 4) car.wheelLongitudinalForces = [0, 0, 0, 0];
+  if (!Array.isArray(car.wheelLateralForces) || car.wheelLateralForces.length !== 4) car.wheelLateralForces = [0, 0, 0, 0];
+  if (!Array.isArray(car.wheelSteeringAngles) || car.wheelSteeringAngles.length !== 4) car.wheelSteeringAngles = [0, 0, 0, 0];
+
+  let forwardSpeed = finite(car.vx) * Math.sin(finite(car.yaw)) - finite(car.vz) * Math.cos(finite(car.yaw));
+  let sideSpeed = finite(car.vx) * Math.cos(finite(car.yaw)) + finite(car.vz) * Math.sin(finite(car.yaw));
+  let yawRate = finite(car.yawRate) + finite(car.collisionYawRate);
+  car.collisionYawRate = 0;
+
+  if (car._physicsInitialized !== true) {
+    for (let index = 0; index < 4; index++) car.wheelAngularSpeed[index] = forwardSpeed / radius;
+    car._physicsInitialized = true;
+  }
+
+  const grounded = groundedMask(car, world);
+  const contactRatio = grounded.filter(Boolean).length / 4;
+  let surface = readSurface(world, car.x, car.z, car.yaw);
+  let grip = tyreGrip(surface, weatherGrip, car.spec?.grip);
+  const steerTarget = clamp(finite(controls.steer), -1, 1);
+  let tractionControl = 0;
+  let absActive = false;
+  let totalNormalLoad = 0;
+
+  for (let substep = 0; substep < substeps; substep++) {
+    const speed = Math.hypot(forwardSpeed, sideSpeed);
+    const plane = sampleVehicleRoadPlane(world, car.x, car.z, car.yaw);
+    surface = readSurface(world, car.x, car.z, car.yaw);
+    grip = tyreGrip(surface, weatherGrip, car.spec?.grip);
+    const aeroDynamicPressure = 0.5 * AIR_DENSITY * speed * speed;
+    const downforce = aeroDynamicPressure * tuning.downforceArea;
+    const dragMagnitude = aeroDynamicPressure * tuning.cdArea;
+    const groundMask = groundedMask(car, world);
+    const groundCount = groundMask.filter(Boolean).length;
+    const groundFraction = groundCount / 4;
+
+    car.steer += (steerTarget - finite(car.steer)) * (1 - Math.exp(-10 * step));
+    const steering = ackermannSteering(car.steer, speed);
+    car.steeringAngle = steering.center;
+    car.wheelSteeringAngles = steering.wheels.slice();
+
+    const reversing = !handbrake && brakeInput > 0.05 && forwardSpeed < 0.85;
+    const engineInput = handbrake ? 0 : (reversing ? brakeInput : throttleInput);
+    const serviceBrake = reversing ? 0 : brakeInput;
+    const boost = controls.boost === true && !handbrake && engineInput > 0.25 && finite(car.nitro, 100) > 0;
+    car.boosting = boost;
+
+    const drivenOmega = car.wheelAngularSpeed.reduce((sum, omega, index) => sum + omega * driveShares[index], 0);
+    const shaftGearRatio = reversing ? 2.85 : (tuning.electric ? GEAR_RATIOS[GEAR_RATIOS.length - 1] : (car.gear > 0 ? GEAR_RATIOS[car.gear - 1] : 2.85));
+    const shaftRPM = Math.abs(drivenOmega * tuning.finalDrive * shaftGearRatio * 60 / (Math.PI * 2));
+    const clutchSlip = clamp(1 - speed / 9, 0, 1);
+    const idleRPM = tuning.idleRPM;
+    const targetRPM = tuning.idleRPM === 0
+      ? shaftRPM
+      : Math.max(idleRPM, shaftRPM) + engineInput * 2800 * clutchSlip;
+    car.engineRPM = moveToward(
+      finite(car.engineRPM, idleRPM),
+      clamp(targetRPM, idleRPM, tuning.redlineRPM * 1.08),
+      (tuning.redlineRPM * 5.5) * step
+    );
+
+    const ratio = chooseGear(car, tuning, speed, car.engineRPM, reversing, step);
+    const engineTorque = engineTorqueAtRPM(tuning, car.engineRPM)
+      * (boost ? 1 + 0.18 * clamp(finite(car.spec?.boost, 1), 0.7, 1.3) : 1)
+      * engineInput;
+    const shiftFactor = car._shiftTimer > 0 ? 0.62 : 1;
+    const totalDriveTorque = engineTorque * ratio * tuning.finalDrive * 0.90 * shiftFactor;
+    const brakeBiasFront = 0.62;
+    const averageLongitudinalAcceleration = finite(car.longitudinalG) * GRAVITY;
+    const averageLateralAcceleration = finite(car.lateralG) * GRAVITY;
+    const normalLoads = computeWheelNormalLoads({
+      mass,
+      normalY: plane.normalY,
+      longitudinalAcceleration: averageLongitudinalAcceleration,
+      lateralAcceleration: averageLateralAcceleration,
+      downforce,
+      grounded: groundMask
+    });
+    totalNormalLoad = normalLoads.reduce((sum, load) => sum + load, 0);
+    const wheelForces = [];
+    let sumForwardForce = 0;
+    let sumRightForce = 0;
+    let yawMoment = 0;
+    let driveBudget = 0;
+    let frontLateralForce = 0;
+    let rearLateralForce = 0;
+
+    for (let index = 0; index < 4; index++) {
+      const wheel = WHEEL_LAYOUT[index];
+      const steerAngle = steering.wheels[index];
+      const pointForwardSpeed = forwardSpeed - yawRate * wheel.x;
+      const pointRightSpeed = sideSpeed - yawRate * wheel.z;
+      const wheelForwardSpeed = pointForwardSpeed * Math.cos(steerAngle)
+        + pointRightSpeed * Math.sin(steerAngle);
+      const wheelRightSpeed = -pointForwardSpeed * Math.sin(steerAngle)
+        + pointRightSpeed * Math.cos(steerAngle);
+      const normalLoad = normalLoads[index];
+      const loadSensitivity = normalLoad > 1
+        ? clamp(Math.pow(Math.max(0.18, normalLoad / (mass * GRAVITY * 0.25)), -0.075), 0.86, 1.12)
+        : 1;
+      const wheelGrip = grip * loadSensitivity;
+      const frictionLimit = wheelGrip * normalLoad;
+      const slipDenominator = Math.max(2.5, Math.abs(wheelForwardSpeed));
+      const initialSlipRatio = (car.wheelAngularSpeed[index] * radius - wheelForwardSpeed) / slipDenominator;
+      const absScale = serviceBrake > 0 && initialSlipRatio < -0.18 ? 0.28 : 1;
+      if (absScale < 1) absActive = true;
+      const brakeShare = wheel.front ? brakeBiasFront * 0.5 : (1 - brakeBiasFront) * 0.5;
+      const brakeTorque = handbrake
+        ? (wheel.front ? 0 : 4_800)
+        : serviceBrake * 8_600 * brakeShare * absScale;
+
+      const spinSign = signOr(car.wheelAngularSpeed[index], signOr(wheelForwardSpeed));
+      const driveSlip = Math.max(0, initialSlipRatio);
+      const tcScale = driveShares[index] > 0
+        ? clamp(1 - Math.max(0, driveSlip - 0.12) * 1.55, 0.16, 1)
+        : 1;
+      tractionControl = Math.max(tractionControl, 1 - tcScale);
+      const wheelDriveTorque = totalDriveTorque * driveShares[index] * tcScale;
+      const wheelOmega = integrateWheelRotation(
+        car, index, wheelDriveTorque, brakeTorque, step, radius, wheelForwardSpeed
+      );
+
+      const slipRatio = clamp((wheelOmega * radius - wheelForwardSpeed) / slipDenominator, -2.5, 2.5);
+      const targetSlipAngle = Math.atan2(wheelRightSpeed, Math.max(1.0, Math.abs(wheelForwardSpeed)));
+      const relaxationTime = clamp(0.42 / Math.max(4, Math.abs(wheelForwardSpeed)), 0.025, 0.16);
+      car.wheelSlipAngle[index] += (targetSlipAngle - car.wheelSlipAngle[index])
+        * (1 - Math.exp(-step / relaxationTime));
+      const slipAngle = car.wheelSlipAngle[index];
+      let longitudinalForce = frictionLimit * magicFormula(slipRatio, 10.5, 1.65, 0.97);
+      let lateralForce = -frictionLimit * magicFormula(slipAngle, 7.8 * tuning.handling, 1.34, -1.55)
+        * signOr(wheelForwardSpeed);
+      const combined = frictionLimit > 1e-5
+        ? Math.hypot(longitudinalForce / frictionLimit, lateralForce / frictionLimit)
+        : 0;
+      if (combined > 1) {
+        longitudinalForce /= combined;
+        lateralForce /= combined;
+      }
+      if (normalLoad <= 1) {
+        longitudinalForce = 0;
+        lateralForce = 0;
+      }
+
+      const bodyForwardForce = longitudinalForce * Math.cos(steerAngle) - lateralForce * Math.sin(steerAngle);
+      const bodyRightForce = longitudinalForce * Math.sin(steerAngle) + lateralForce * Math.cos(steerAngle);
+      sumForwardForce += bodyForwardForce;
+      sumRightForce += bodyRightForce;
+      yawMoment += -wheel.x * bodyForwardForce - wheel.z * bodyRightForce;
+      if (wheel.front) frontLateralForce += lateralForce;
+      else rearLateralForce += lateralForce;
+      driveBudget += driveShares[index] * frictionLimit;
+
+      car.wheelSlipRatio[index] = slipRatio;
+      car.wheelNormalLoads[index] = normalLoad;
+      car.wheelLongitudinalForces[index] = longitudinalForce;
+      car.wheelLateralForces[index] = lateralForce;
+      wheelForces.push({ longitudinalForce, lateralForce, normalLoad, slipRatio, slipAngle });
+      car.wheelSteeringAngles[index] = steerAngle;
+      if (serviceBrake > 0 && slipRatio < -0.20) absActive = true;
+    }
+
+    const gravityForward = plane.gravityForward * groundFraction * mass;
+    const gravityRight = plane.gravityRight * groundFraction * mass;
+    const dragForward = speed > 0.05 ? -dragMagnitude * forwardSpeed / speed : 0;
+    const dragRight = speed > 0.05 ? -dragMagnitude * sideSpeed / speed : 0;
+    const rolling = Math.max(0, finite(surface.rolling, 0.016)) * totalNormalLoad;
+    const rollingForward = speed > 0.05 ? -rolling * forwardSpeed / speed : 0;
+    const rollingRight = speed > 0.05 ? -rolling * sideSpeed / speed : 0;
+    const totalForwardForce = sumForwardForce + gravityForward + dragForward + rollingForward;
+    const totalRightForce = sumRightForce + gravityRight + dragRight + rollingRight;
+    const previousForward = forwardSpeed;
+    const previousSide = sideSpeed;
+    const yawInertia = Math.max(1_000, mass * (WHEELBASE ** 2 + TRACK_WIDTH ** 2) / 12);
+    const forwardAcceleration = totalForwardForce / mass + yawRate * sideSpeed;
+    const rightAcceleration = totalRightForce / mass - yawRate * forwardSpeed;
+    const yawAcceleration = yawMoment / yawInertia;
+
+    forwardSpeed += forwardAcceleration * step;
+    sideSpeed += rightAcceleration * step;
+    yawRate += yawAcceleration * step;
+    const maxForward = Math.max(0, finite(car.spec?.topSpeed, 320) / 3.6 * 1.08);
+    forwardSpeed = clamp(forwardSpeed, -18, maxForward);
+    sideSpeed = clamp(sideSpeed, -45, 45);
+    yawRate = clamp(yawRate, -3.2, 3.2);
+    car.yaw = finite(car.yaw) + yawRate * step;
+    const forwardX = Math.sin(car.yaw);
+    const forwardZ = -Math.cos(car.yaw);
+    const rightX = Math.cos(car.yaw);
+    const rightZ = Math.sin(car.yaw);
+    car.vx = forwardX * forwardSpeed + rightX * sideSpeed;
+    car.vz = forwardZ * forwardSpeed + rightZ * sideSpeed;
+    car.x = finite(car.x) + car.vx * step;
+    car.z = finite(car.z) + car.vz * step;
+    car.yawRate = yawRate;
+    car.longitudinalG = clamp(((forwardSpeed - previousForward) / step - yawRate * sideSpeed) / GRAVITY, -4, 4);
+    car.lateralG = clamp(((sideSpeed - previousSide) / step + yawRate * forwardSpeed) / GRAVITY, -4, 4);
+    car.slopeAngle = plane.angle;
+    car.slopeGrade = plane.grade;
+    car.slopeLateralGrade = plane.lateralGrade;
+    car.slopeTotalAngle = plane.totalAngle;
+    car.slopeGravityAcceleration = plane.gravityForward;
+    car.frontSlipAngle = (car.wheelSlipAngle[2] + car.wheelSlipAngle[3]) * 0.5;
+    car.rearSlipAngle = (car.wheelSlipAngle[0] + car.wheelSlipAngle[1]) * 0.5;
+    car.frontLateralForce = frontLateralForce;
+    car.rearLateralForce = rearLateralForce;
+    car.effectiveGrip = grip;
+    car.availableTraction = totalNormalLoad > 0 ? grip * totalNormalLoad / mass : 0;
+    car.availableDriveTraction = totalNormalLoad > 0 ? driveBudget / mass : 0;
+    car.maximumClimbAngle = Math.PI * 0.5;
+    car.slopeDriveFactor = 1;
+    car.slopeSpeedLimit = Infinity;
+    car.surface = surface.type || 'asphalt';
+    car.speedKmh = Math.round(Math.hypot(car.vx, car.vz) * 3.6);
+    car.rpm = tuning.redlineRPM > 0
+      ? clamp((car.engineRPM - tuning.idleRPM) / (tuning.redlineRPM - tuning.idleRPM), 0, 1)
+      : 0;
+    car.wheelSpin += car.wheelAngularSpeed.reduce((sum, value) => sum + value, 0) * 0.25 * step;
+    if (boost) car.nitro = Math.max(0, finite(car.nitro, 100) - 24 * step);
+    else car.nitro = Math.min(100, finite(car.nitro, 100) + 4.8 * step);
+    car.tractionControl = tractionControl;
+    car.absActive = absActive;
+    car.downforce = downforce;
+    car.airDrag = dragMagnitude;
+    car._lastWheelForces = wheelForces;
+  }
+
+  car.forwardSpeed = forwardSpeed;
+  car.sideSpeed = sideSpeed;
+  car.yawRate = yawRate;
+  car.speedKmh = Math.round(Math.hypot(car.vx, car.vz) * 3.6);
+  car.rpm = clamp(finite(car.rpm), 0, 1);
+  return {
+    grounded,
+    grip,
+    surface,
+    totalNormalLoad,
+    wheelNormalLoads: car.wheelNormalLoads.slice(),
+    speedKmh: car.speedKmh
+  };
+}
+
+const VEHICLE_DYNAMICS_CONSTANTS = Object.freeze({
+  gravity: GRAVITY,
+  wheelbase: WHEELBASE,
+  trackWidth: TRACK_WIDTH,
+  centerOfGravityHeight: CG_HEIGHT,
+  wheelInertia: WHEEL_INERTIA,
+  airDensity: AIR_DENSITY,
+  wheels: WHEEL_LAYOUT
+});
+module.exports.magicFormula = magicFormula;
+module.exports.sampleVehicleRoadPlane = sampleVehicleRoadPlane;
+module.exports.computeWheelNormalLoads = computeWheelNormalLoads;
+module.exports.ackermannSteering = ackermannSteering;
+module.exports.stepVehicleDynamics = stepVehicleDynamics;
+module.exports.VEHICLE_DYNAMICS_CONSTANTS = VEHICLE_DYNAMICS_CONSTANTS;
 
 };
 __factories["src/vehicles/vehicle-suspension.js"] = function(module, exports, __require) {
