@@ -383,7 +383,14 @@ export class Car {
     // is restricted to the load carried by the driven axle(s), so AWD retains a
     // climbing advantage without inventing extra friction on steep surfaces.
     const tireTraction=availableLongitudinalTraction(slope,grip);
-    const driveTractionLimit=availableLongitudinalTraction(slope,grip,drivenAxleTractionFactor(this.spec));
+    // Preserve the catalogue's tuned acceleration on near-level roads. As the
+    // combined incline grows, progressively remove that flat-road reserve and
+    // restrict uphill drive force to the load carried by the driven axle(s).
+    const slopeInfluence=clamp((slope.totalAngle-.10)/.32,0,1);
+    const slopeBlend=slopeInfluence*slopeInfluence*(3-2*slopeInfluence);
+    const driveGripScale=1.25-.25*slopeBlend;
+    const driveAxleShare=1+(drivenAxleTractionFactor(this.spec)-1)*slopeBlend;
+    const driveTractionLimit=availableLongitudinalTraction(slope,grip*driveGripScale,driveAxleShare);
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
     this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;
