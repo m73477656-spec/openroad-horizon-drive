@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sampleVehicleSlope, availableLongitudinalTraction, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
 import { terrainMeshHeightAt, World } from '../../../src/world/world.js';
 import { Car } from '../../../src/vehicles/car.js';
 import { CARS } from '../../../src/vehicles/cars.js';
@@ -53,6 +53,22 @@ assert.ok(nearVertical.grade > 4.9 && nearVertical.angle > 1.35,
 
 const traction = availableLongitudinalTraction(uphill, 0.8);
 assert.ok(traction > 0 && traction < 9.81 * 0.8, 'slope traction must be limited by the reduced normal force');
+
+const flatAxles = vehicleAxleLoadDistribution({ drive: 'RWD' }, flat, 0);
+const hillAxles = vehicleAxleLoadDistribution({ drive: 'RWD' }, uphill, 0);
+assert.ok(Math.abs(flatAxles.frontShare - 0.52) < 1e-9, 'flat-ground static weight split must match the vehicle centre of gravity');
+assert.ok(hillAxles.frontShare < flatAxles.frontShare, 'an uphill surface must transfer static load toward the rear axle');
+assert.ok(hillAxles.rearShare > hillAxles.frontShare, 'rear axle load must increase on a steep uphill surface');
+assert.equal(vehicleAxleLoadDistribution({ drive: 'FWD' }, uphill, 0).drivenShare, hillAxles.frontShare,
+  'FWD traction must be limited by front axle normal load');
+assert.equal(vehicleAxleLoadDistribution({ drive: 'RWD' }, uphill, 0).drivenShare, hillAxles.rearShare,
+  'RWD traction must be limited by rear axle normal load');
+assert.equal(vehicleAxleLoadDistribution({ drive: 'AWD' }, uphill, 0).drivenShare, 0.88,
+  'AWD may use both axles but must retain driveline losses');
+const brakingAxles = vehicleAxleLoadDistribution({ drive: 'FWD' }, flat, -8);
+const accelerationAxles = vehicleAxleLoadDistribution({ drive: 'FWD' }, flat, 8);
+assert.ok(brakingAxles.frontShare > flatAxles.frontShare, 'braking must transfer load toward the front axle');
+assert.ok(accelerationAxles.frontShare < flatAxles.frontShare, 'acceleration must transfer load toward the rear axle');
 assert.equal(availableLongitudinalTraction(uphill, -1), 0, 'negative grip must never create traction');
 assert.equal(VEHICLE_CONTACT_HALF_LENGTH, 1.43, 'slope contact length must match the suspension layout');
 assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.94, 'slope contact width must match the suspension layout');
@@ -131,10 +147,50 @@ const rwdModerate = simulateGrade(rwdSpec, 25);
 const rwdExcessive = simulateGrade(rwdSpec, 36);
 const awdSteep = simulateGrade(awdSpec, 36);
 const awdExcessive = simulateGrade(awdSpec, 43);
+const awdNearWall = simulateGrade(awdSpec, 52);
 assert.ok(rwdModerate.forwardSpeed > 1, 'RWD must remain capable on a moderate 25-degree climb');
 assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must not sustain a 36-degree climb');
 assert.ok(awdSteep.forwardSpeed > 1, 'AWD must retain an advantage on a steep 36-degree climb');
 assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must not sustain an excessive 43-degree climb');
+assert.ok(awdNearWall.forwardSpeed < 0.5, 'AWD must not sustain an almost vertical 52-degree climb');
+
+// Steering must build angular velocity through tyre forces, not instantaneously
+// assign heading from the steering angle.
+const immediateTurnCar = new Car(vehicleSpec, null, 0, 0);
+immediateTurnCar.update(1 / 60, { throttle: 1, brake: 0, steer: 1, handbrake: false, boost: false }, flatWorld);
+assert.ok(Math.abs(immediateTurnCar.yaw) < 0.01,
+  'one steering input frame must not instantaneously rotate the vehicle heading');
+assert.ok(Math.abs(immediateTurnCar.yawRate) < 0.15,
+  'initial yaw rate must build from cornering force instead of a kinematic steering assignment');
+
+const corneringCar = new Car(vehicleSpec, null, 0, 0);
+for (let frame = 0; frame < 60; frame++) {
+  corneringCar.update(1 / 60, { throttle: 1, brake: 0, steer: 0.8, handbrake: false, boost: false }, flatWorld);
+}
+const sustainedYawRate = corneringCar.yawRate;
+for (let frame = 0; frame < 18; frame++) {
+  corneringCar.update(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, flatWorld);
+}
+assert.ok(sustainedYawRate > 0.1, 'sustained steering must build measurable angular momentum');
+assert.ok(Math.abs(corneringCar.yawRate) > 0.015,
+  'yaw angular momentum must persist briefly after steering input is released');
+
+// An airborne vehicle must not gain engine, braking, or cornering force from the
+// terrain plane underneath it. Its horizontal momentum is reduced only by air drag.
+const airborneCar = new Car(vehicleSpec, null, 0, 0);
+airborneCar.y = 80;
+airborneCar.vz = -25;
+airborneCar.forwardSpeed = 25;
+const airborneWorld = makePhysicsWorld(1);
+for (let frame = 0; frame < 120; frame++) {
+  airborneCar.update(1 / 60, { throttle: 1, brake: 0, steer: 1, handbrake: false, boost: false }, airborneWorld);
+}
+assert.equal(airborneCar.suspensionTelemetry.groundedWheels, 0, 'airborne test vehicle must remain out of ground contact');
+assert.equal(airborneCar.availableDriveTraction, 0, 'an airborne vehicle must not have tyre drive traction');
+assert.ok(airborneCar.forwardSpeed < 25 && airborneCar.forwardSpeed > 20,
+  'airborne horizontal momentum must decay slightly through aerodynamic drag, not slope gravity');
+assert.ok(Math.abs(airborneCar.yaw) < 0.02 && Math.abs(airborneCar.yawRate) < 0.02,
+  'an airborne car must not steer as though its tyres were still touching the surface');
 
 const cachedGripControls = { throttle: 0.8, brake: 0, steer: 0.1, handbrake: false, boost: false };
 let legacyEnvironmentCalls = 0;
