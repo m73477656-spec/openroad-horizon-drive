@@ -550,7 +550,12 @@ export class Car {
     const yawInertia=Math.max(1000,this.spec.mass*(this.suspensionSetup.length**2+this.suspensionSetup.width**2)/12);
     const yawTorque=frontArm*frontSideForce-rearArm*rearLateralForce;
     yawVelocity+=yawTorque/yawInertia*dt;
-    yawVelocity=clamp(yawVelocity,-1.8,1.8);
+    // Prevent the chassis from rotating faster than its forward motion can
+    // support. This is especially important during launch, when tyre forces
+    // otherwise can spin a nearly stationary car around its vertical axis.
+    const physicalYawRateLimit=Math.min(1.15,
+      0.06+Math.abs(fwd)*Math.tan(Math.abs(steeringAngle))/wheelBase*1.35);
+    yawVelocity=clamp(yawVelocity,-physicalYawRateLimit,physicalYawRateLimit);
     // Heading follows integrated tyre moment. There is deliberately no separate
     // kinematic yaw-rate assist that can rotate the body faster than its velocity.
     const velocityX=f0[0]*fwd+r0[0]*side,velocityZ=f0[1]*fwd+r0[1]*side;
