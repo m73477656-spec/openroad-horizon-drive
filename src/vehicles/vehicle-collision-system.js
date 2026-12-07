@@ -4,7 +4,7 @@ const EPSILON = 1e-7;
 const POSITION_SLOP = 0.025;
 const POSITION_CORRECTION = 0.82;
 const RESTITUTION = 0.035;
-const FRICTION = 0.92;
+const FRICTION = 1.25;
 const MAX_SWEEP_STEPS = 12;
 
 function forward(yaw) { return [Math.sin(yaw), -Math.cos(yaw)]; }
