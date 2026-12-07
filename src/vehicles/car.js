@@ -415,6 +415,8 @@ export class Car {
     this.forwardSpeed=this.vx*forward[0]+this.vz*forward[1];
     this.sideSpeed=this.vx*right[0]+this.vz*right[1];
     this.speedKmh=Math.round(Math.hypot(this.vx,this.vz)*3.6);
+    const finalSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
+    if(finalSurface?.type)this.surface=finalSurface.type;
 
     // The independently sprung four-corner chassis follows the same terrain
     // samples used by the tyre contacts. Airborne angular momentum is preserved.

@@ -36,10 +36,12 @@ assert.ok(car.includes('stepFourWheelSuspension(this,world,dt,this.suspensionSet
 assert.ok(suspension.includes('world?.surfaceHeightAt')&&suspension.includes('createChassisGroundProbePoints')&&suspension.includes('VEHICLE_WHEEL_MOUNTS'),
   'suspension and underbody contacts must use the shared road/terrain surface with four wheel anchors');
 const slopePhysics=await read(new URL('../../../src/vehicles/slope-physics.js',import.meta.url),'utf8');
+const vehiclePhysics=await read(new URL('../../../src/vehicles/vehicle-physics.js',import.meta.url),'utf8');
 assert.ok(suspension.includes('WHEELBASE_HALF = 1.43')&&suspension.includes('TRACK_HALF = 0.86')
   &&slopePhysics.includes('VEHICLE_CONTACT_HALF_LENGTH = 1.43')
-  &&slopePhysics.includes('VEHICLE_CONTACT_HALF_WIDTH = 0.86'),
-  'suspension, traction and contact geometry must share wheelbase and track dimensions');
+  &&slopePhysics.includes('VEHICLE_CONTACT_HALF_WIDTH = 0.86')
+  &&vehiclePhysics.includes('WHEELBASE = 2.86')&&vehiclePhysics.includes('TRACK_WIDTH = 1.72'),
+  'suspension, tyre model and contact geometry must share wheelbase and track dimensions');
 assert.ok(car.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed collision movement must be substepped');
 const main=await read(new URL('../../../src/app/main.js',import.meta.url),'utf8');
 const uploadBudget=await read(new URL('../../../src/world/upload-budget.js',import.meta.url),'utf8');
@@ -103,7 +105,11 @@ assert.ok(renderer.includes('uCameraPosition')&&renderer.includes('cloudBand')&&
 assert.ok(renderer.includes('this.shadowFrame%3===0')&&renderer.includes('if(!this.shadowReady||this.shadowFrame%3===2)this.lightVP=nextLightVP'),'directional shadows should refresh every third frame while keeping the receiver matrix stable between refreshes');
 assert.ok(!renderer.includes('if(chunk._stale)continue'),'retained stale sectors must remain renderable until hysteresis eviction');
 assert.ok(noise.includes('terrainClimateCache')&&noise.includes('terrainClimateAtWorld(x,z,worldSeed)')&&noise.includes('const {t,m,r:regionRidge}=climate'),'shared climate samples must avoid duplicate FBM work without changing terrain fields');
-assert.ok(vehicle.includes('this.surface=surfaceInfo.type')&&!vehicle.includes('this.surface=world.surfaceAt(this.x,this.z,this.yaw)'),'Car.update must reuse its surface sample for effects instead of querying surfaceAt twice');
+assert.ok(vehicle.includes('stepVehicleDynamics(this,dt,input,world,frameEnvironment)')
+  &&vehiclePhysics.includes('car.surface = surface.type')
+  &&vehicle.includes('const finalSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw)')
+  &&!vehicle.includes('this.surface=world.surfaceAt(this.x,this.z,this.yaw)'),
+  'Car.update must delegate tyre forces to the new four-wheel solver and refresh the final surface label for effects');
 assert.ok(renderer.includes('gl.depthFunc(gl.LEQUAL);gl.depthMask(false)')&&renderer.includes('fills only pixels'),'sky must composite after opaque geometry using the far-depth test');
 assert.ok(main.includes('renderer.drawSky(camera,environment.sky)'),'main render order must draw the sky after opaque world geometry');
 assert.ok(renderer.includes('cloudShadowUv')&&renderer.includes('texture(uCloudTexture,cloudShadowUv)'),'cloud shadows must sample the precomputed weather texture');
