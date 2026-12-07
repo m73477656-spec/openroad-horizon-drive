@@ -276,6 +276,18 @@ assert.ok(Math.abs(rwdCornerCar.rearLateralForce)>250,
   'the rear axle must retain real lateral force while accelerating through a corner');
 assert.equal('driftPoints' in rwdCornerCar, false,
   'cars must no longer expose a drift scoring mechanic');
+
+// A standing launch with steering held must not spin the chassis in place.
+const launchCar=new Car(rwdSpec,null,0,0);
+launchCar.y=-0.015;
+for(let frame=0;frame<120;frame++){
+  launchCar.suspensionTelemetry.groundedWheels=4;
+  launchCar.update(1/60,{throttle:1,brake:0,steer:1,handbrake:false,boost:false},flatWorld);
+}
+assert.ok(Math.abs(launchCar.yaw)<0.45,
+  `a car must accelerate from rest without spinning around (yaw=${(launchCar.yaw*180/Math.PI).toFixed(1)} deg, yawRate=${launchCar.yawRate.toFixed(2)} rad/s)`);
+assert.ok(Math.abs(launchCar.yawRate)<0.35,
+  'low-speed launch yaw rate must remain bounded instead of snapping into a spin');
 const rwdModerate = simulateGrade(rwdSpec, 20);
 const rwdComfortableGrade = simulateGrade(rwdSpec, 16, 240);
 const rwdExcessive = simulateGrade(rwdSpec, 50);
