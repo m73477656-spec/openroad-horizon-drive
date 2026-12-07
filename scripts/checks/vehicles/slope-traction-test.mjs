@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { sampleVehicleSlope, availableLongitudinalTraction, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
-import { terrainMeshHeightAt } from '../../../src/world/world.js';
+import { terrainMeshHeightAt, World } from '../../../src/world/world.js';
 import { Car } from '../../../src/vehicles/car.js';
 import { CARS } from '../../../src/vehicles/cars.js';
 
@@ -70,6 +70,13 @@ const expectedMeshHeight = u <= v
   : (1 - u) * a + v * e + (u - v) * d;
 assert.ok(Math.abs(terrainMeshHeightAt(meshX, meshZ, meshTerrain) - expectedMeshHeight) < 1e-10,
   'physics terrain sample must use visible terrain triangle interpolation');
+
+const syntheticWorld = Object.create(World.prototype);
+syntheticWorld._terrainContactHeightCache = new Map();
+syntheticWorld.heightAt = meshTerrain;
+syntheticWorld.roadInfoAt = () => ({ distance: 100, halfWidth: 8 });
+assert.ok(Math.abs(syntheticWorld.surfaceHeightAt(meshX, meshZ, 0) - expectedMeshHeight) < 1e-10,
+  'World.surfaceHeightAt must use the visible terrain triangles off-road');
 
 function makePhysicsWorld(gradeValue) {
   const heightAt = (_x, z) => -z * gradeValue;
