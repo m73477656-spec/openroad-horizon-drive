@@ -78,8 +78,9 @@ assert.ok(bumpCar.rollVelocity > 0.01,
 resolveChassisTerrainContacts(bumpCar, bumpWorld, 1 / 60, bumpCar._chassisGroundPoints);
 refreshWheelSuspensionVisuals(bumpCar, bumpWorld, bumpCar.suspensionSetup);
 advanceSuspension(bumpCar, bumpWorld, 90);
-assert.ok(Number.isFinite(bumpCar.roll) && Math.abs(bumpCar.roll) < 0.96,
-  'one-wheel bump response must remain finite and within the chassis roll limit');
+assert.ok(Number.isFinite(bumpCar.roll) && Math.abs(bumpCar.roll) < 0.55
+  && Number.isFinite(bumpCar.rollVelocity) && Math.abs(bumpCar.rollVelocity) < 0.8,
+  'one-wheel bump oscillation must be damped rather than driving the chassis into a roll limit');
 
 const oneWheelDropWorld = heightWorld((_x, z) => (x => {
   const dx = x + 0.94, dz = z - 1.43;
@@ -89,6 +90,8 @@ const dropCar = makeCar();
 advanceSuspension(dropCar, oneWheelDropWorld, 90);
 assert.ok(dropCar.suspensionTelemetry.groundedWheels < 4,
   'wheel contact state must remain bounded when one corner drops away');
+assert.ok(Math.abs(dropCar.pitch) < 0.65 && Math.abs(dropCar.roll) < 0.65,
+  'a single dropped wheel must not flip the chassis while the droop stop remains engaged');
 
 const contactCar = makeCar({ y: -0.65 });
 const contactWorld = heightWorld(() => 0);
