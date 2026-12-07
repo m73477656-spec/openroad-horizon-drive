@@ -3,8 +3,8 @@ import { vehicleCollisionDimensions } from './car.js';
 const EPSILON = 1e-7;
 const POSITION_SLOP = 0.025;
 const POSITION_CORRECTION = 0.82;
-const RESTITUTION = 0.12;
-const FRICTION = 0.42;
+const RESTITUTION = 0.035;
+const FRICTION = 0.92;
 const MAX_SWEEP_STEPS = 12;
 
 function forward(yaw) { return [Math.sin(yaw), -Math.cos(yaw)]; }
@@ -61,40 +61,57 @@ function setVelocityFrame(car) {
   car.speedKmh=Math.hypot(car.vx,car.vz)*3.6;
 }
 
+function pointVelocity(car,r) {
+  const omega=(car.yawRate||0)+(car.collisionYawRate||0);
+  return [(car.vx||0)+omega*r[1],(car.vz||0)-omega*r[0]];
+}
+
+function applyImpulse(car,r,impulse,invMass,invInertia) {
+  car.vx=(car.vx||0)+impulse[0]*invMass;
+  car.vz=(car.vz||0)+impulse[1]*invMass;
+  car.collisionYawRate=(car.collisionYawRate||0)+cross2(r,impulse)*invInertia;
+}
+
 function applyContact(a,b,sa,sb,contact,dtRemaining) {
-  const n=contact.normal,invA=1/Math.max(1,a.spec?.mass||1500),invB=1/Math.max(1,b.spec?.mass||1500),invSum=invA+invB;
+  const n=contact.normal;
+  const invA=1/Math.max(1,a.spec?.mass||1500),invB=1/Math.max(1,b.spec?.mass||1500),invSum=invA+invB;
   const correction=Math.max(contact.penetration-POSITION_SLOP,0)*POSITION_CORRECTION/invSum;
   a.x-=n[0]*correction*invA;a.z-=n[1]*correction*invA;
   b.x+=n[0]*correction*invB;b.z+=n[1]*correction*invB;
 
-  const relative=[(b.vx||0)-(a.vx||0),(b.vz||0)-(a.vz||0)];
-  const normalSpeed=dot(relative,n);
+  // Resolve the impulse at the estimated bumper contact point. Including the
+  // rotational terms prevents a glancing hit from turning into endless sideways
+  // skating, while also allowing the impact to rotate both chassis naturally.
+  const ra= supportRadius(contact.shapeA,sa.yaw,n);
+  const rb= supportRadius(contact.shapeB,sb.yaw,n);
+  const px=(sa.x+n[0]*ra+sb.x-n[0]*rb)*.5;
+  const pz=(sa.z+n[1]*ra+sb.z-n[1]*rb)*.5;
+  const rA=[px-sa.x,pz-sa.z],rB=[px-sb.x,pz-sb.z];
+  const inertiaA=Math.max(1,(a.spec?.mass||1500)*(contact.shapeA.halfLength**2+contact.shapeA.halfWidth**2)/3);
+  const inertiaB=Math.max(1,(b.spec?.mass||1500)*(contact.shapeB.halfLength**2+contact.shapeB.halfWidth**2)/3);
+  const invIA=1/inertiaA,invIB=1/inertiaB;
+
+  const relativeBefore=[(b.vx||0)-(a.vx||0),(b.vz||0)-(a.vz||0)];
+  const normalSpeed=dot(relativeBefore,n);
   let normalImpulse=0;
   if(normalSpeed<0){
-    normalImpulse=-(1+RESTITUTION)*normalSpeed/invSum;
-    a.vx-=n[0]*normalImpulse*invA;a.vz-=n[1]*normalImpulse*invA;
-    b.vx+=n[0]*normalImpulse*invB;b.vz+=n[1]*normalImpulse*invB;
+    const normalArmA=cross2(rA,n),normalArmB=cross2(rB,n);
+    const normalMass=invSum+normalArmA*normalArmA*invIA+normalArmB*normalArmB*invIB;
+    normalImpulse=-(1+RESTITUTION)*normalSpeed/normalMass;
+    const normalVector=[n[0]*normalImpulse,n[1]*normalImpulse];
+    applyImpulse(a,rA,[-normalVector[0],-normalVector[1]],invA,invIA);
+    applyImpulse(b,rB,normalVector,invB,invIB);
 
     const tangent=[-n[1],n[0]];
-    const afterRelative=[b.vx-a.vx,b.vz-a.vz];
-    const tangentSpeed=dot(afterRelative,tangent);
-    const jt=clamp(-tangentSpeed/invSum,-normalImpulse*FRICTION,normalImpulse*FRICTION);
-    a.vx-=tangent[0]*jt*invA;a.vz-=tangent[1]*jt*invA;
-    b.vx+=tangent[0]*jt*invB;b.vz+=tangent[1]*jt*invB;
-
-    // Approximate the impulse lever arm at the midpoint of the two facing edges.
-    // The resulting angular velocity is integrated by Car.update on subsequent frames.
-    const ra=supportRadius(contact.shapeA,sa.yaw,n);
-    const rb=supportRadius(contact.shapeB,sb.yaw,n);
-    const px=(sa.x+n[0]*ra+sb.x-n[0]*rb)*.5;
-    const pz=(sa.z+n[1]*ra+sb.z-n[1]*rb)*.5;
-    const rA=[px-sa.x,pz-sa.z],rB=[px-sb.x,pz-sb.z];
-    const impulseA=[-n[0]*normalImpulse,-n[1]*normalImpulse];
-    const impulseB=[n[0]*normalImpulse,n[1]*normalImpulse];
-    const inertiaA=Math.max(1,(a.spec?.mass||1500)*(contact.shapeA.halfLength**2+contact.shapeA.halfWidth**2)/3);
-    const inertiaB=Math.max(1,(b.spec?.mass||1500)*(contact.shapeB.halfLength**2+contact.shapeB.halfWidth**2)/3);
-    a.collisionYawRate=(a.collisionYawRate||0)+clamp(cross2(rA,impulseA)/inertiaA,-1.2,1.2);
-    b.collisionYawRate=(b.collisionYawRate||0)+clamp(cross2(rB,impulseB)/inertiaB,-1.2,1.2);
+    const velocityA=pointVelocity(a,rA),velocityB=pointVelocity(b,rB);
+    const relativeAfter=[velocityB[0]-velocityA[0],velocityB[1]-velocityA[1]];
+    const tangentSpeed=dot(relativeAfter,tangent);
+    const tangentArmA=cross2(rA,tangent),tangentArmB=cross2(rB,tangent);
+    const tangentMass=invSum+tangentArmA*tangentArmA*invIA+tangentArmB*tangentArmB*invIB;
+    const tangentImpulse=clamp(-tangentSpeed/tangentMass,-normalImpulse*FRICTION,normalImpulse*FRICTION);
+    const tangentVector=[tangent[0]*tangentImpulse,tangent[1]*tangentImpulse];
+    applyImpulse(a,rA,[-tangentVector[0],-tangentVector[1]],invA,invIA);
+    applyImpulse(b,rB,tangentVector,invB,invIB);
   }
 
   const impact=Math.max(0,-normalSpeed);
@@ -114,7 +131,6 @@ function applyContact(a,b,sa,sb,contact,dtRemaining) {
   }
   setVelocityFrame(a);setVelocityFrame(b);
 }
-
 export class VehicleCollisionSystem {
   constructor({maxSweepDistance=.65,maxSweepSteps=MAX_SWEEP_STEPS}={}) {
     this.maxSweepDistance=maxSweepDistance;
