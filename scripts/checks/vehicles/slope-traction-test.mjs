@@ -399,7 +399,7 @@ handbrakeCar.forwardSpeed = 12;
 for (let frame = 0; frame < 90; frame++) {
   handbrakeCar.suspensionTelemetry.groundedWheels = 4;
   handbrakeCar.update(1 / 60,
-    { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false }, flatWorld);
+    { throttle: 1, brake: 0, steer: 0, handbrake: true, boost: false }, flatWorld);
 }
 assert.ok(Math.abs(handbrakeCar.forwardSpeed) < 1,
   'Space must act as a stable brake rather than a rear-grip drift trigger');
