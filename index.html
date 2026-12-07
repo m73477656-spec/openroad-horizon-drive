@@ -2216,7 +2216,7 @@ __factories["src/vehicles/car.js"] = function(module, exports, __require) {
 const { MeshBuilder } = __require("src/rendering/mesh.js");
 const { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } = __require("src/core/math.js");
 const { modelMatrix } = __require("src/rendering/renderer.js");
-const { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution } = __require("src/vehicles/slope-physics.js");
+const { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope } = __require("src/vehicles/slope-physics.js");
 const { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } = __require("src/vehicles/vehicle-suspension.js");
 const { buildVehicleDetailMesh } = __require("src/vehicles/vehicle-geometry.js");
 function hexColor(hex) {
@@ -2598,6 +2598,10 @@ class Car {
     const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
     const boost=!!input.boost&&this.nitro>0&&throttle>.3;
     this.boosting=boost;
+    const driveDirection=throttle>0?1:(brake>0&&fwd<=.35?-1:(fwd<-.35?-1:1));
+    const uphillAngle=Math.max(0,slope.angle*driveDirection);
+    const climbEnvelope=vehicleUphillEnvelope(this.spec,uphillAngle);
+    const driveSlope=driveDirection===1?slope:{...slope,grade:-slope.grade};
     const massFactor=1500/this.spec.mass;
     const driveTraction=clamp(.58+grip*.48,.62,1.08);
     const engineAcceleration=(5.4+this.spec.power/105)*massFactor*driveTraction*(1+(boost?.42:0)*this.spec.boost);
@@ -2613,23 +2617,23 @@ class Car {
     // roads. This small reserve fades completely before a steep climb, where
     // real axle normal load and drivetrain layout set the traction ceiling.
     const flatRoadDriveReserve=1.25-.25*slopeBlend;
-    let axleLoads=vehicleAxleLoadDistribution(this.spec,slope,engineAcceleration*throttle-20.5*brake+longitudinalGravity);
+    let axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,(engineAcceleration*throttle-20.5*brake+longitudinalGravity)*driveDirection);
     let drivenLoadShare=1+(axleLoads.drivenShare-1)*slopeBlend;
-    let driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction;
+    let driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction*climbEnvelope.driveFactor;
     let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     // Iterate once or twice because acceleration itself transfers load between
     // axles. Using the net acceleration (engine minus gravity/braking) prevents
     // an uphill rear-axle load estimate from inventing extra climbing grip.
     for(let iteration=0;iteration<3;iteration++){
       const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brake+longitudinalGravity;
-      axleLoads=vehicleAxleLoadDistribution(this.spec,slope,netAcceleration);
+      axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,netAcceleration*driveDirection);
       drivenLoadShare=1+(axleLoads.drivenShare-1)*slopeBlend;
-      driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction;
+      driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction*climbEnvelope.driveFactor;
       driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     }
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
-    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;
+    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=climbEnvelope.driveFactor;
     this.surface=surfaceInfo.type;
     // S is a brake while moving forward and becomes reverse drive below walking speed.
     // W first brakes a reversing car to zero, then engages forward drive.
@@ -2643,6 +2647,19 @@ class Car {
       fwd*=Math.exp(-10*dt);
     }
     if(Math.abs(fwd)<.10&&throttle===0&&brake===0)fwd=0;
+
+    // A tyre/drivetrain-limited hill controller prevents stored momentum or
+    // nitro from carrying a road car over a grade its tyres cannot sustain.
+    // Above the grade ceiling, engine force fades to zero and uphill speed is
+    // actively scrubbed before the chassis reaches a sharp crest.
+    if(groundedFraction>0&&Number.isFinite(climbEnvelope.maxUphillSpeed)){
+      const directedSpeed=fwd*driveDirection;
+      if(directedSpeed>climbEnvelope.maxUphillSpeed){
+        const excess=clamp(climbEnvelope.excessAngle/(12*Math.PI/180),0,1);
+        const gradeBraking=14+18*excess;
+        fwd-=driveDirection*Math.min(directedSpeed-climbEnvelope.maxUphillSpeed,gradeBraking*dt);
+      }
+    }
 
     // Ground gravity is tangent to the sampled surface only while tyres are in
     // contact. Once airborne, world gravity acts vertically in the suspension
@@ -2725,6 +2742,13 @@ class Car {
     stepFourWheelSuspension(this,world,dt,this.suspensionSetup);
     resolveChassisTerrainContacts(this,world,dt,this._chassisGroundPoints);
     refreshWheelSuspensionVisuals(this,world,this.suspensionSetup);
+    // The positional chassis solver can add a final contact impulse after the
+    // spring/damper step. If three or four tyres still support the car, cap that
+    // residual upward rebound so a sharp slope seam cannot launch the whole body.
+    // Once the car is genuinely airborne, this support-only clamp is disabled.
+    if((this.suspensionTelemetry?.groundedWheels||0)>=3&&this.verticalVelocity>0.85){
+      this.verticalVelocity=0.85;
+    }
     this.bounce=clamp(Math.abs(this.verticalVelocity)*.018,0,.16);
     this.wheelSpin+=fwd/(this.visual?.wheelRadius||.405)*dt;
     const gearSpeed=Math.abs(fwd*3.6);
@@ -2892,6 +2916,45 @@ function clamp(value, min, max) {
 const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
 const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
+const DEG = Math.PI / 180;
+const CLIMB_LIMITS = Object.freeze({ awd: 28 * DEG, rwd: 23 * DEG, fwd: 21 * DEG, offroad: 32 * DEG });
+
+/** Maximum sustainable forward grade for the vehicle's tyre/drivetrain setup. */
+function vehicleMaximumClimbAngle(spec = {}) {
+  const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const design = String(spec?.design || '').toLowerCase();
+  const description = `${design} ${spec?.type || ''} ${spec?.name || ''}`.toLowerCase();
+  const offroad = /offroad|off-road|rally|4x4|suv|внедорож|ралли/.test(description);
+  if (offroad && (layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4'))) return CLIMB_LIMITS.offroad;
+  if (layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')) return CLIMB_LIMITS.awd;
+  if (layout === 'FWD' || layout.includes('FRONT')) return CLIMB_LIMITS.fwd;
+  if (layout === 'RWD' || layout.includes('REAR')) return CLIMB_LIMITS.rwd;
+  return 22 * DEG;
+}
+
+/**
+ * Remove drive torque before the sustainable grade and cap momentum on an
+ * impossible powered climb. The envelope is independent of engine power/nitro:
+ * boost cannot manufacture tyre normal load or extra friction.
+ */
+function vehicleUphillEnvelope(spec, uphillAngle) {
+  const angle = Number.isFinite(uphillAngle) ? Math.max(0, uphillAngle) : 0;
+  const maximumAngle = vehicleMaximumClimbAngle(spec);
+  const fadeStart = maximumAngle - 4 * DEG;
+  const t = clamp((angle - fadeStart) / (maximumAngle - fadeStart), 0, 1);
+  const smooth = t * t * (3 - 2 * t);
+  const excess = Math.max(0, angle - maximumAngle);
+  const maxUphillSpeed = excess > 0
+    ? Math.max(0.45, 2.2 - excess * 8)
+    : Infinity;
+  return {
+    maximumAngle,
+    driveFactor: 1 - smooth,
+    maxUphillSpeed,
+    excessAngle: excess
+  };
+}
+
 function sampleHeight(world, x, z, yaw) {
   let height;
   if (typeof world?.surfaceHeightAt === 'function') height = world.surfaceHeightAt(x, z, yaw);
@@ -2989,6 +3052,8 @@ const VEHICLE_SLOPE_CONSTANTS = Object.freeze({
 });
 module.exports.VEHICLE_CONTACT_HALF_LENGTH = VEHICLE_CONTACT_HALF_LENGTH;
 module.exports.VEHICLE_CONTACT_HALF_WIDTH = VEHICLE_CONTACT_HALF_WIDTH;
+module.exports.vehicleMaximumClimbAngle = vehicleMaximumClimbAngle;
+module.exports.vehicleUphillEnvelope = vehicleUphillEnvelope;
 module.exports.sampleVehicleSlope = sampleVehicleSlope;
 module.exports.vehicleAxleLoadDistribution = vehicleAxleLoadDistribution;
 module.exports.availableLongitudinalTraction = availableLongitudinalTraction;
@@ -3420,7 +3485,9 @@ const REST_WHEEL_CENTER_Y = 0.375;
 const MAX_BUMP_TRAVEL = 0.18;
 const MAX_DROOP_TRAVEL = 0.18;
 const SPRING_RATE = 30000;
-const BUMP_STOP_RATE = 105000;
+const BUMP_STOP_RATE = 85000;
+const SPRING_DAMPING_RATE = 6800;
+const MAX_SPRING_FORCE_FACTOR = 2.4;
 const DROOP_STOP_RATE = 52000;
 const DROOP_STOP_MAX_FACTOR = 0.12;
 const AIR_VERTICAL_DRAG = 0.0038;
@@ -3631,9 +3698,9 @@ function stepFourWheelSuspension(car, world, dt, setup = {}) {
     }
     groundedWheels++;
 
-    const springForce = normalLoad + wheelCompression * SPRING_RATE + rate * 4300;
+    const springForce = normalLoad + wheelCompression * SPRING_RATE + rate * SPRING_DAMPING_RATE;
     const bumpStopForce = Math.max(0, rawCompression - MAX_BUMP_TRAVEL) * BUMP_STOP_RATE;
-    const forceAlongNormal = Math.max(0, Math.min(normalLoad * 4.5, springForce + bumpStopForce));
+    const forceAlongNormal = Math.max(0, Math.min(normalLoad * MAX_SPRING_FORCE_FACTOR, springForce + bumpStopForce));
     const verticalForce = forceAlongNormal * normalY;
     totalVerticalForce += verticalForce;
     // Pitch and roll are chassis-local rotations; use local wheelbase/track
@@ -3653,6 +3720,11 @@ function stepFourWheelSuspension(car, world, dt, setup = {}) {
   const verticalAcceleration = totalVerticalForce / mass - GRAVITY
     - AIR_VERTICAL_DRAG * verticalSpeed * Math.abs(verticalSpeed);
   car.verticalVelocity = Math.max(-60, Math.min(35, verticalSpeed + verticalAcceleration * step));
+  // When three or four tyres are supporting the car, quickly dissipate upward
+  // rebound instead of letting a compressed suspension turn a crest into a jump.
+  if (groundedWheels >= 3 && car.verticalVelocity > 0) {
+    car.verticalVelocity *= Math.exp(-5.5 * step);
+  }
   car.y = finite(car.y) + car.verticalVelocity * step;
 
   car.pitchVelocity = finite(car.pitchVelocity) + pitchTorque / inertia.pitch * step;
@@ -3660,8 +3732,8 @@ function stepFourWheelSuspension(car, world, dt, setup = {}) {
   // Grounded suspension damps body oscillation. In free flight, angular momentum
   // is retained and only weak aerodynamic damping acts on pitch and roll.
   const contactRatio = groundedWheels / VEHICLE_WHEEL_MOUNTS.length;
-  car.pitchVelocity *= Math.exp(-(0.22 + 2.98 * contactRatio) * step);
-  car.rollVelocity *= Math.exp(-(0.22 + 3.58 * contactRatio) * step);
+  car.pitchVelocity *= Math.exp(-(0.22 + 5.4 * contactRatio) * step);
+  car.rollVelocity *= Math.exp(-(0.22 + 6.0 * contactRatio) * step);
   const nextPitch = pitch + car.pitchVelocity * step;
   const nextRoll = roll + car.rollVelocity * step;
   // Grounded contact keeps the chassis within its stable support envelope.
@@ -3813,6 +3885,8 @@ const VEHICLE_SUSPENSION_CONSTANTS = Object.freeze({
   maxBumpTravel: MAX_BUMP_TRAVEL,
   maxDroopTravel: MAX_DROOP_TRAVEL,
   springRate: SPRING_RATE,
+  springDampingRate: SPRING_DAMPING_RATE,
+  maxSpringForceFactor: MAX_SPRING_FORCE_FACTOR,
   droopStopRate: DROOP_STOP_RATE,
   droopStopMaxFactor: DROOP_STOP_MAX_FACTOR,
   airVerticalDrag: AIR_VERTICAL_DRAG,
