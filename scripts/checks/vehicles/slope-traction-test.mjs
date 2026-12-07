@@ -274,12 +274,16 @@ assert.ok(Math.abs(rwdCornerSlip)<0.13,
   `a rear-drive car must hold a normal full-throttle arc without sustained drift (slip=${(rwdCornerSlip*180/Math.PI).toFixed(1)} deg, v=${rwdCornerCar.forwardSpeed.toFixed(1)} m/s, yawRate=${rwdCornerCar.yawRate.toFixed(2)} rad/s)`);
 assert.ok(Math.abs(rwdCornerCar.rearLateralForce)>250,
   'the rear axle must retain real lateral force while accelerating through a corner');
+assert.equal('driftPoints' in rwdCornerCar, false,
+  'cars must no longer expose a drift scoring mechanic');
 const rwdModerate = simulateGrade(rwdSpec, 20);
 const rwdComfortableGrade = simulateGrade(rwdSpec, 16, 240);
 const rwdExcessive = simulateGrade(rwdSpec, 50);
 const awdSteep = simulateGrade(awdSpec, 25);
 const awdExcessive = simulateGrade(awdSpec, 58);
 const awdNearWall = simulateGrade(awdSpec, 64);
+const rwdHardLimit = simulateGrade(rwdSpec, vehicleMaximumClimbAngle(rwdSpec) * 180 / Math.PI + 1);
+const awdHardLimit = simulateGrade(awdSpec, vehicleMaximumClimbAngle(awdSpec) * 180 / Math.PI + 1);
 const boostedHighApproach = simulateGrade(awdSpec, 58, 300, { boost: true, startSpeed: 0 });
 assert.ok(rwdModerate.forwardSpeed > 1, 'RWD must remain capable on a moderate 20-degree climb');
 assert.ok(rwdComfortableGrade.forwardSpeed > 5,
@@ -288,10 +292,30 @@ assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must lose sustainable drive beyo
 assert.ok(awdSteep.forwardSpeed > 1, 'AWD must remain capable on a moderate 25-degree climb');
 assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must lose sustainable uphill drive when gravity exceeds tyre traction at 58 degrees');
 assert.ok(awdNearWall.forwardSpeed < 0.5, 'AWD must not sustain an almost vertical 64-degree climb');
+assert.ok(rwdHardLimit.forwardSpeed < 0.5,
+  'RWD must not climb even one degree beyond its published hard angle limit');
+assert.ok(awdHardLimit.forwardSpeed < 0.5,
+  'AWD must not climb even one degree beyond its published hard angle limit');
 assert.ok(boostedHighApproach.speedAfterOneSecond < 0.5,
   `boost must not create uphill acceleration beyond the available tyre friction (v=${boostedHighApproach.speedAfterOneSecond.toFixed(2)} m/s)`);
 assert.ok(boostedHighApproach.forwardSpeed < 0.5,
   'boost must not override a physically insufficient tyre force budget');
+const momentumAngle = vehicleMaximumClimbAngle(rwdSpec) + Math.PI / 180;
+const momentumWorld = makePhysicsWorld(Math.tan(momentumAngle));
+const momentumCar = new Car(rwdSpec, null, 0, 0);
+momentumCar.y = -0.015;
+momentumCar.vz = -18;
+momentumCar.forwardSpeed = 18;
+for (let frame = 0; frame < 24; frame++) {
+  momentumCar.suspensionTelemetry.groundedWheels = 4;
+  momentumCar.update(1 / 60,
+    { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, momentumWorld);
+}
+assert.ok(momentumCar.forwardSpeed <= 0.01,
+  'momentum must not carry a car uphill past its hard climb-angle limit');
+assert.equal(momentumCar.slopeDriveFactor, 0,
+  'the uphill engine drive factor must be zero above the hard angle');
+
 assert.ok(boostedHighApproach.maxUpwardVelocity < 2.25,
   `a traction-limited steep climb may have a small suspension impulse but must not launch vertically (vy=${boostedHighApproach.maxUpwardVelocity.toFixed(2)} m/s)`);
 
@@ -367,6 +391,18 @@ assert.ok(rightRoadTurn.x > 1.5 && leftRoadTurn.x < -1.5,
 assert.ok(Math.abs(rightRoadTurn.x + leftRoadTurn.x) < 0.05
   && Math.abs(rightRoadTurn.z - leftRoadTurn.z) < 0.05,
   'left and right steering must be symmetric rather than pulling the car to one side');
+
+const handbrakeCar = new Car(rwdSpec, null, 0, 0);
+handbrakeCar.y = -0.015;
+handbrakeCar.vz = -12;
+handbrakeCar.forwardSpeed = 12;
+for (let frame = 0; frame < 90; frame++) {
+  handbrakeCar.suspensionTelemetry.groundedWheels = 4;
+  handbrakeCar.update(1 / 60,
+    { throttle: 1, brake: 0, steer: 0, handbrake: true, boost: false }, flatWorld);
+}
+assert.ok(Math.abs(handbrakeCar.forwardSpeed) < 1,
+  'Space must act as a stable brake rather than a rear-grip drift trigger');
 
 const lateralSlideCar = new Car(vehicleSpec, null, 0, 0);
 lateralSlideCar.y = 11.985;

@@ -102,12 +102,9 @@ export function vehicleUphillEnvelope(spec, uphillAngle) {
   const t = clamp((angle - fadeStart) / (maximumAngle - fadeStart), 0, 1);
   const smooth = t * t * (3 - 2 * t);
   const excess = Math.max(0, angle - maximumAngle);
-  // Once beyond the vehicle's sustainable grade, allow only a very slow
-  // crawl while momentum is scrubbed. The previous 2.2 m/s entry cap let a
-  // fast approach travel too far onto a face before the controller caught it.
-  const maxUphillSpeed = excess > 0
-    ? Math.max(0.25, 0.72 - excess * 2.25)
-    : Infinity;
+  // A hard ceiling: above the vehicle's rated angle, powered and carried
+  // uphill motion are both stopped. The car may roll back under gravity.
+  const maxUphillSpeed = excess > 0 ? 0 : Infinity;
   return {
     maximumAngle,
     driveFactor: 1 - smooth,
