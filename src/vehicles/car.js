@@ -438,7 +438,7 @@ export class Car {
     // nitro from carrying a road car over a grade its tyres cannot sustain.
     // Above the grade ceiling, engine force fades to zero and uphill speed is
     // actively scrubbed before the chassis reaches a sharp crest.
-    if(Number.isFinite(climbEnvelope.maxUphillSpeed)){
+    if(groundedFraction>0&&Number.isFinite(climbEnvelope.maxUphillSpeed)){
       const directedSpeed=fwd*driveDirection;
       if(directedSpeed>climbEnvelope.maxUphillSpeed){
         const excess=clamp(climbEnvelope.excessAngle/(12*Math.PI/180),0,1);
