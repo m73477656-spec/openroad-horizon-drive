@@ -12,6 +12,40 @@ function clamp(value, min, max) {
 export const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
 export const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
+/** Speed-sensitive wheel angle: at road speed a full steering input must not
+ * ask a tyre for several times its available lateral acceleration. */
+export function vehicleSteeringAngle(input, speed, grip, normalAcceleration = GRAVITY, wheelbase = VEHICLE_WHEELBASE) {
+  const steer = Number.isFinite(input) ? clamp(input, -1, 1) : 0;
+  const velocity = Number.isFinite(speed) ? Math.max(0, Math.abs(speed)) : 0;
+  const mu = Number.isFinite(grip) ? Math.max(0, grip) : 0;
+  const normal = Number.isFinite(normalAcceleration) ? Math.max(0, normalAcceleration) : GRAVITY;
+  const base = Number.isFinite(wheelbase) ? Math.max(1.5, wheelbase) : VEHICLE_WHEELBASE;
+  const lateralLimit = mu * normal;
+  const speedSquared = Math.max(4, velocity * velocity);
+  const maximumWheelAngle = clamp(Math.atan(base * lateralLimit * 1.28 / speedSquared), 0.006, 0.55);
+  return steer * maximumWheelAngle;
+}
+
+/** Cornering stiffness scales with vehicle mass and the catalogue handling stat. */
+export function vehicleCorneringStiffness(spec = {}, speedFactor = 1) {
+  const mass = Number.isFinite(spec?.mass) ? Math.max(500, spec.mass) : 1500;
+  const handling = Number.isFinite(spec?.handling) ? clamp(spec.handling / 8.5, 0.9, 1.18) : 1;
+  const speed = Number.isFinite(speedFactor) ? clamp(speedFactor, 0, 1) : 0;
+  return mass * 82 * handling * speed;
+}
+
+/** Progressive tyre saturation keeps breakaway smooth instead of hard-clipping
+ * the lateral force at the friction limit. The linear slope near zero is 1. */
+export function progressiveTireLateralForce(slipAngle, corneringStiffness, forceLimit, travelSign = 1) {
+  const stiffness = Number.isFinite(corneringStiffness) ? Math.max(0, corneringStiffness) : 0;
+  const limit = Number.isFinite(forceLimit) ? Math.max(0, forceLimit) : 0;
+  const slip = Number.isFinite(slipAngle) ? slipAngle : 0;
+  const direction = travelSign < 0 ? -1 : 1;
+  if (limit <= 1e-6 || stiffness <= 0) return 0;
+  const requestedForce = -stiffness * slip * direction;
+  return limit * Math.tanh(requestedForce / limit);
+}
+
 const DEG = Math.PI / 180;
 const CLIMB_LIMITS = Object.freeze({ awd: 28 * DEG, rwd: 23 * DEG, fwd: 21 * DEG, offroad: 32 * DEG });
 
