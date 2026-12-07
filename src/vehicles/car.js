@@ -1,7 +1,7 @@
 import { MeshBuilder } from '../rendering/mesh.js';
 import { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } from '../core/math.js';
 import { modelMatrix } from '../rendering/renderer.js';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope } from './slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce } from './slope-physics.js';
 import { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
 import { buildVehicleDetailMesh } from './vehicle-geometry.js';
 
@@ -360,7 +360,7 @@ export class Car {
     this._chassisGroundPoints=createChassisGroundProbePoints(this.suspensionSetup);
     this.suspensionTelemetry={groundedWheels:4,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
     this.chassisContactStats={contacts:0,maxPenetration:0,residualPenetration:0};
-    this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
+    this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;this.effectiveGrip=0;this.steeringAngle=0;this.frontSlipAngle=0;this.rearSlipAngle=0;this.frontLateralForce=0;this.rearLateralForce=0;
     this._parkedWheelMatrices=new Array(4);this._parkedWheelMatrixKeys=new Array(4).fill('');
   }
   reset(world) {
@@ -376,7 +376,9 @@ export class Car {
     const sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
     const surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
     const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1;
-    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/9.7),.22,1.05);
+    // Tune dry-road friction to the full car catalogue instead of capping almost
+    // every road car near 0.9g. Rain and snow still scale the surface coefficient.
+    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/8.4),.28,1.22);
     const slope=sampleVehicleSlope(world,this.x,this.z,this.yaw);
     const groundedWheels=clamp(Number(this.suspensionTelemetry?.groundedWheels??4),0,4);
     const groundedFraction=groundedWheels/4;
@@ -417,6 +419,7 @@ export class Car {
       driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction*climbEnvelope.driveFactor;
       driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     }
+    this.effectiveGrip=grip;
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
     this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=climbEnvelope.driveFactor;
@@ -466,19 +469,22 @@ export class Car {
     this.steer=damp(this.steer,steer,10,dt);
     const wheelBase=2.72,frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
     const tyreSpeed=Math.abs(fwd),speedFactor=clamp(tyreSpeed/2.5,0,1);
-    const steeringAngle=this.steer*lerp(.43,.062,clamp(tyreSpeed/58,0,1));
+    const steeringAngle=vehicleSteeringAngle(this.steer,tyreSpeed,grip,slope.normalAcceleration,wheelBase);
+    this.steeringAngle=steeringAngle;
     const travelSign=fwd<-.2?-1:1;
     let yawVelocity=clamp((Number.isFinite(this.yawRate)?this.yawRate:0)+(Number.isFinite(this.collisionYawRate)?this.collisionYawRate:0),-1.8,1.8);
     this.collisionYawRate=0;
     const speedForSlip=Math.max(1.5,tyreSpeed);
     const frontSlip=Math.atan2(side+frontArm*yawVelocity,speedForSlip)-steeringAngle;
     const rearSlip=Math.atan2(side-rearArm*yawVelocity,speedForSlip);
-    const corneringStiffness=this.spec.mass*52*speedFactor;
+    const corneringStiffness=vehicleCorneringStiffness(this.spec,speedFactor);
     const rearGripScale=handbrake?.34:1;
     const frontForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.frontShare*groundedFraction;
     const rearForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction*rearGripScale;
-    const frontLateralForce=clamp(-corneringStiffness*axleLoads.frontShare*frontSlip*travelSign,-frontForceLimit,frontForceLimit);
-    const rearLateralForce=clamp(-corneringStiffness*axleLoads.rearShare*rearSlip*travelSign,-rearForceLimit,rearForceLimit);
+    const frontLateralForce=progressiveTireLateralForce(frontSlip,corneringStiffness*axleLoads.frontShare,frontForceLimit,travelSign);
+    const rearLateralForce=progressiveTireLateralForce(rearSlip,corneringStiffness*axleLoads.rearShare,rearForceLimit*rearGripScale,travelSign);
+    this.frontSlipAngle=frontSlip;this.rearSlipAngle=rearSlip;
+    this.frontLateralForce=frontLateralForce;this.rearLateralForce=rearLateralForce;
     side+=(frontLateralForce+rearLateralForce)/this.spec.mass*dt;
     side+=slope.lateralGravityAcceleration*groundedFraction*dt;
     if(handbrake&&tyreSpeed>7){side+=this.steer*tyreSpeed*.075*dt;fwd*=1-.045*dt;}
@@ -493,9 +499,6 @@ export class Car {
     this.yawRate=yawVelocity;
     const f=[Math.sin(this.yaw),-Math.cos(this.yaw)],r=[Math.cos(this.yaw),Math.sin(this.yaw)];
     fwd=velocityX*f[0]+velocityZ*f[1];side=velocityX*r[0]+velocityZ*r[1];
-    this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
-    this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
-    this.vx=f[0]*fwd+r[0]*side;this.vz=f[1]*fwd+r[1]*side;
     const slipAngle=Math.atan2(side,Math.max(1,Math.abs(fwd)));
     this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
     this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
