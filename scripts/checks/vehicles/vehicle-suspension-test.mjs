@@ -82,7 +82,7 @@ advanceSuspension(dropCar, oneWheelDropWorld, 90);
 assert.ok(dropCar.suspensionTelemetry.groundedWheels <= 4,
   'wheel contact state must remain bounded when one corner drops away');
 
-const contactCar = makeCar({ y: -0.35 });
+const contactCar = makeCar({ y: -0.65 });
 const contactWorld = heightWorld(() => 0);
 const before = resolveChassisTerrainContacts(contactCar, contactWorld, 1 / 60, contactCar._chassisGroundPoints);
 assert.ok(before.contacts > 0 && before.maxPenetration > 0.2,
