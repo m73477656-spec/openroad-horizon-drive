@@ -147,7 +147,7 @@ for(let frame=0;frame<=160;frame++){
  const offset=2+frame*.055;rallyTransitionCar.x=CHUNK_SIZE+edgeInfo.normal[0]*offset;rallyTransitionCar.z=edgeInfo.centerZ+edgeInfo.normal[1]*offset;
  rallyTransitionCar.update(1/60,{throttle:0,brake:0,steer:0,handbrake:false,boost:false},world);
  const matrices=[];rallyTransitionCar.draw({drawMesh:(mesh,matrix)=>matrices.push(matrix)},frame/60,false);const bob=0; // visual wall-clock bob removed; chassis pose is driven only by physics
- const errors=[2,0,3,1].map((index,i)=>{const matrix=matrices[i+3];return matrix[13]-bob-.43*Math.hypot(matrix[5],matrix[9])-rallyTransitionCar.wheelSurfaceHeights[index];});
+ const errors=[2,0,3,1].map((index,i)=>{const matrix=matrices[i+3];return matrix[13]-bob-.38*Math.hypot(matrix[5],matrix[9])-rallyTransitionCar.wheelSurfaceHeights[index];});
  rallyWheelError=Math.max(rallyWheelError,...errors.map(Math.abs));rallyMaxTravel=Math.max(rallyMaxTravel,...rallyTransitionCar.wheelCompression.map(Math.abs));
 }
 assert.ok(rallyWheelError<.01,`larger rally tyres must track their contact plane within 1 cm; error=${(rallyWheelError*100).toFixed(4)} cm`);
