@@ -176,9 +176,17 @@ assert.ok(maxDepartureDistance>8.35,'vehicle must physically cross the road boun
 world.setMap('green-country');const offroadSpawn=world.spawnPoint();
 const offroadStart={x:offroadSpawn.x+42,z:offroadSpawn.z+38},offroadCar=new Car(CARS[0],{},offroadStart.x,offroadStart.z);offroadCar.y=world.surfaceHeightAt(offroadCar.x,offroadCar.z,offroadCar.yaw)-.015;
 assert.notEqual(world.surfaceAt(offroadCar.x,offroadCar.z),'asphalt','off-road test must begin outside the road surface');
-for(let i=0;i<60*4;i++)offroadCar.update(1/60,{throttle:1,brake:0,steer:.22,handbrake:false,boost:false},world);
-const offroadTravel=Math.hypot(offroadCar.x-offroadStart.x,offroadCar.z-offroadStart.z);
-assert.ok(offroadTravel>22,`car must be able to drive across terrain, traveled ${offroadTravel.toFixed(1)} m`);
+let offroadPathLength=0,previousOffroadPoint={x:offroadCar.x,z:offroadCar.z};
+for(let i=0;i<60*4;i++){
+  offroadCar.update(1/60,{throttle:1,brake:0,steer:.22,handbrake:false,boost:false},world);
+  offroadPathLength+=Math.hypot(offroadCar.x-previousOffroadPoint.x,offroadCar.z-previousOffroadPoint.z);
+  previousOffroadPoint={x:offroadCar.x,z:offroadCar.z};
+}
+const offroadDistanceFromStart=Math.hypot(offroadCar.x-offroadStart.x,offroadCar.z-offroadStart.z);
+assert.ok(offroadPathLength>22,
+  `car must travel across terrain even on a curved path, path=${offroadPathLength.toFixed(1)} m`);
+assert.ok(offroadDistanceFromStart>8,
+  `off-road steering must not trap the car in a tiny circle (displacement=${offroadDistanceFromStart.toFixed(1)} m)`);
 assert.ok(Number.isFinite(offroadCar.pitch)&&Number.isFinite(offroadCar.roll),'suspension pitch and roll must remain finite');
 assert.ok(Math.abs(offroadCar.roll)<.3&&Math.abs(offroadCar.pitch)<.3,'body suspension angles must stay bounded');
 // All non-asphalt surfaces should trigger tyre dust; the obsolete 'offroad' label never existed.
