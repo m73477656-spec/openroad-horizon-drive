@@ -85,6 +85,12 @@ assert.equal(awdEnvelopeAtLimit.driveFactor,0,
   'engine torque must fade to zero at the sustainable drivetrain grade limit');
 assert.ok(awdEnvelopeAboveLimit.maxUphillSpeed < 1,
   'a powered vehicle must not carry high speed onto an impossible grade');
+assert.ok(vehicleUphillEnvelope({drive:'AWD'},awdLimit+Math.PI/180).maxUphillSpeed < 1,
+  'the uphill speed cap must engage immediately beyond the sustainable grade');
+assert.ok(vehicleUphillEnvelope({drive:'AWD'},awdLimit+12*Math.PI/180).maxUphillSpeed <= 0.25,
+  'a very excessive grade must reduce uphill motion to a crawl');
+
+
 assert.equal(vehicleUphillEnvelope({drive:'AWD'},0).maxUphillSpeed,Infinity,
   'level-road speed must remain unaffected by the grade envelope');
 assert.equal(availableLongitudinalTraction(uphill, -1), 0, 'negative grip must never create traction');
@@ -208,6 +214,29 @@ assert.ok(boostedHighApproach.forwardSpeed < 0.5,
   'boost must not sustain uphill motion above the AWD grade ceiling');
 assert.ok(boostedHighApproach.maxUpwardVelocity < 1.5,
   `a sustained steep climb must not turn into a vertical launch (vy=${boostedHighApproach.maxUpwardVelocity.toFixed(2)} m/s)`);
+
+// A vehicle must not bypass the climb ceiling by travelling across a steep
+// cross-slope: the controller follows the terrain gravity vector, not yaw alone.
+const crossSteepWorld = {
+  heightAt: (x) => x * 0.8,
+  surfaceHeightAt: (x) => x * 0.8,
+  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1, rolling: 0.08, speed: 1 }),
+  surfaceAt: () => 'asphalt',
+  environment: () => ({ grip: 1 }),
+  resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
+};
+const crossSlopeCar = new Car(awdSpec, null, 0, 0);
+crossSlopeCar.vx = 12; // rightward motion is uphill on this terrain plane
+let maximumCrossSlopeUphillTravel = 0;
+for (let frame = 0; frame < 36; frame++) {
+  crossSlopeCar.update(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, crossSteepWorld);
+  maximumCrossSlopeUphillTravel = Math.max(maximumCrossSlopeUphillTravel, crossSlopeCar.x);
+}
+assert.ok(crossSlopeCar.slopeTotalAngle > awdLimit,
+  'cross-slope test surface must exceed the AWD sustainable grade');
+assert.ok(maximumCrossSlopeUphillTravel < 4,
+  `diagonal uphill momentum must be scrubbed promptly (travel=${maximumCrossSlopeUphillTravel.toFixed(2)} m)`);
+
 
 // Steering must build angular velocity through tyre forces, not instantaneously
 // assign heading from the steering angle.
