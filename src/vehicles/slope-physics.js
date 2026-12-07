@@ -76,7 +76,7 @@ export function vehicleMaximumClimbAngle(spec = {}) {
 export function vehicleUphillEnvelope(spec, uphillAngle) {
   const angle = Number.isFinite(uphillAngle) ? Math.max(0, uphillAngle) : 0;
   const maximumAngle = vehicleMaximumClimbAngle(spec);
-  const fadeStart = maximumAngle - 6 * DEG;
+  const fadeStart = maximumAngle - 4 * DEG;
   const t = clamp((angle - fadeStart) / (maximumAngle - fadeStart), 0, 1);
   const smooth = t * t * (3 - 2 * t);
   const excess = Math.max(0, angle - maximumAngle);
