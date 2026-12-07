@@ -1,7 +1,7 @@
 import { MeshBuilder } from '../rendering/mesh.js';
 import { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } from '../core/math.js';
 import { modelMatrix } from '../rendering/renderer.js';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, combinedSlipLateralLimit } from './slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, combinedSlipLateralLimit, combinedSlipLongitudinalLimit } from './slope-physics.js';
 import { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
 import { buildVehicleDetailMesh } from './vehicle-geometry.js';
 
@@ -391,6 +391,14 @@ export class Car {
     const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
     const boost=!!input.boost&&this.nitro>0&&throttle>.3;
     this.boosting=boost;
+    // Compute steering demand before engine force so the driven axle cannot
+    // consume the entire friction budget and leave zero lateral grip.
+    this.steer=damp(this.steer,steer,14,dt);
+    const wheelBase=2.72;
+    const steeringAngle=vehicleSteeringAngle(this.steer,Math.hypot(fwd,side),grip,slope.normalAcceleration,wheelBase)
+      *(handbrake?1.12:1);
+    this.steeringAngle=steeringAngle;
+    const layout=String(this.spec.drive||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     const driveDirection=throttle>0?1:(brake>0&&fwd<=.35?-1:(fwd<-.35?-1:1));
     const uphillAngle=Math.max(0,slope.angle*driveDirection);
     const climbEnvelope=vehicleUphillEnvelope(this.spec,uphillAngle);
@@ -408,14 +416,34 @@ export class Car {
     const brakeRearCapacity=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction/(1-brakeFrontShare);
     const brakeDeceleration=Math.min(20.5,tireTraction,brakeFrontCapacity/this.spec.mass,brakeRearCapacity/this.spec.mass);
     const longitudinalGravity=slope.gravityAcceleration*groundedFraction;
-    let driveTractionLimit=availableLongitudinalTraction(slope,grip,axleLoads.drivenShare)*groundedFraction;
+    const frontDriveShare=layout==='FWD'||layout.includes('FRONT')
+      ? 1
+      : layout.includes('AWD')||layout.includes('4WD')||layout.includes('4X4')
+        ? axleLoads.frontShare
+        : layout==='RWD'||layout.includes('REAR') ? 0 : 0.32;
+    const rearDriveShare=1-frontDriveShare;
+    const requestedLateralAcceleration=fwd*fwd*Math.tan(steeringAngle)/wheelBase;
+    const driveBudgetForLoads=loads=>{
+      const frontNormalLoad=this.spec.mass*slope.normalAcceleration*loads.frontShare*groundedFraction;
+      const rearNormalLoad=this.spec.mass*slope.normalAcceleration*loads.rearShare*groundedFraction;
+      const frontLateralDemand=this.spec.mass*requestedLateralAcceleration*loads.frontShare*groundedFraction;
+      const rearLateralDemand=this.spec.mass*requestedLateralAcceleration*loads.rearShare*groundedFraction;
+      const frontBudget=frontDriveShare>0
+        ? combinedSlipLongitudinalLimit(frontNormalLoad,grip,frontLateralDemand)*frontDriveShare/(frontDriveShare||1)
+        : 0;
+      const rearBudget=rearDriveShare>0
+        ? combinedSlipLongitudinalLimit(rearNormalLoad,grip,rearLateralDemand)*rearDriveShare/(rearDriveShare||1)
+        : 0;
+      return (frontBudget+rearBudget)/this.spec.mass;
+    };
+    let driveTractionLimit=driveBudgetForLoads(axleLoads);
     let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
-    // Recompute axle loads from net tyre acceleration so uphill/downhill
-    // load transfer affects the driven axle budget without a separate grade cap.
+    // Recompute axle loads from net acceleration so weight transfer and the
+    // remaining combined-slip budget agree with the actual steering demand.
     for(let iteration=0;iteration<3;iteration++){
       const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brake+longitudinalGravity;
       axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,netAcceleration*driveDirection);
-      driveTractionLimit=availableLongitudinalTraction(slope,grip,axleLoads.drivenShare)*groundedFraction;
+      driveTractionLimit=driveBudgetForLoads(axleLoads);
       driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     }
     this.effectiveGrip=grip;
@@ -453,12 +481,8 @@ export class Car {
     // Dynamic bicycle model with a combined-slip friction budget. Cornering
     // stiffness uses total contact-patch speed, not only forward speed: a car
     // sliding sideways must still generate tyre force to recover.
-    this.steer=damp(this.steer,steer,14,dt);
-    const wheelBase=2.72,frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
+    const frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
     const tyreSpeed=Math.hypot(fwd,side),speedFactor=clamp(tyreSpeed/2.5,0,1);
-    const steeringAngle=vehicleSteeringAngle(this.steer,tyreSpeed,grip,slope.normalAcceleration,wheelBase)
-      *(handbrake?1.12:1);
-    this.steeringAngle=steeringAngle;
     const travelSign=fwd<-.2?-1:1;
     let yawVelocity=clamp((Number.isFinite(this.yawRate)?this.yawRate:0)+(Number.isFinite(this.collisionYawRate)?this.collisionYawRate:0),-1.8,1.8);
     this.collisionYawRate=0;
@@ -476,7 +500,6 @@ export class Car {
     // Allocate longitudinal tyre force to the axle that actually supplies it.
     // Braking is load-proportional with a mild front bias; power follows FWD,
     // RWD or the live normal-load split for AWD.
-    const layout=String(this.spec.drive||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     const brakeInput=brake>0&&throttle===0&&speedBeforeDriverForce>0.35;
     let frontLongitudinalShare;
     if(brakeInput){

@@ -41,6 +41,19 @@ export function combinedSlipLateralLimit(normalLoad, grip, longitudinalForce = 0
   return Math.sqrt(Math.max(0, capacity * capacity - usedLongitudinal * usedLongitudinal));
 }
 
+/** Remaining longitudinal tyre capacity after the requested lateral force is reserved. */
+export function combinedSlipLongitudinalLimit(normalLoad, grip, lateralForce = 0) {
+  const load = Number.isFinite(normalLoad) ? Math.max(0, normalLoad) : 0;
+  const mu = Number.isFinite(grip) ? Math.max(0, grip) : 0;
+  const capacity = load * mu;
+  const usedLateral = clamp(
+    Number.isFinite(lateralForce) ? Math.abs(lateralForce) : 0,
+    0,
+    capacity
+  );
+  return Math.sqrt(Math.max(0, capacity * capacity - usedLateral * usedLateral));
+}
+
 /** Cornering stiffness scales with vehicle mass and the catalogue handling stat. */
 export function vehicleCorneringStiffness(spec = {}, speedFactor = 1) {
   const mass = Number.isFinite(spec?.mass) ? Math.max(500, spec.mass) : 1500;

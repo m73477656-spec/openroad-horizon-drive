@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.16.1 — throttle/cornering grip allocation hotfix
+- Fixed the 0.16.0 combined-slip regression where a digital full-throttle input could consume almost all rear-axle friction on RWD cars, leaving insufficient lateral force for a normal corner and causing persistent power oversteer.
+- The steering/speed lateral-force demand now reserves the corresponding share of each axle's friction budget before the engine's available longitudinal drive force is calculated. FWD, RWD and AWD use the appropriate driven axle budgets.
+- Added a four-second full-throttle RWD corner regression requiring bounded sideslip and non-zero rear lateral force. The full regression suite and standalone build pass.
+- Bumped the Service Worker cache namespace to v0.16.1.
+
+
 ## v0.16.0 — combined-slip tyres and terrain-normal vehicle contact
 - Reworked steering demand around target lateral acceleration. Yaw now follows integrated front/rear tyre moments; removed the separate kinematic yaw-rate assist that could rotate the body independently from its velocity vector.
 - Front tyre forces are resolved in the steered wheel plane. Added first-order tyre-slip relaxation so lateral force builds over a finite distance rather than stepping instantly with steering input.
