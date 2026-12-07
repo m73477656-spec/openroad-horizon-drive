@@ -94,7 +94,7 @@ let loopChunk=generateChunkData(Math.floor(loopSample.x/CHUNK_SIZE),Math.floor(l
 seamWorld.dispose();diagWorld.dispose();
 const spec=CARS[0],car=new Car(spec,{},spawn.x,spawn.z);car.y=spawn.y;assert.equal(world.surfaceAt(spawn.x,spawn.z,car.yaw),'asphalt','spawn should begin on a road');assert.ok(Math.abs((car.y+.375-.36)-roadContact)<.002,'body and wheel reference height should align with the road top');
 for(let i=0;i<60*3;i++)car.update(1/60,{throttle:1,brake:0,steer:0,handbrake:false,boost:false},world);
-assert.ok(car.speedKmh>100,`car should accelerate, got ${car.speedKmh} km/h`);
+assert.ok(car.speedKmh>100,`car should accelerate, got ${car.speedKmh} km/h; forward=${car.forwardSpeed.toFixed(2)}m/s, rpm=${car.engineRPM.toFixed(0)}, gear=${car.gear}, tc=${car.tractionControl.toFixed(2)}, slip=${car.wheelSlipRatio.map(v=>v.toFixed(2)).join('/')}, loads=${car.wheelNormalLoads.map(v=>Math.round(v)).join('/')}, surface=${car.surface}, grade=${car.slopeGrade.toFixed(3)}`);
 assert.ok(car.speedKmh<=spec.topSpeed+10,`car must respect top speed, got ${car.speedKmh} km/h`);
 const beforeBrake=car.speedKmh;
 for(let i=0;i<60*3;i++)car.update(1/60,{throttle:0,brake:1,steer:0,handbrake:false,boost:false},world);
