@@ -472,7 +472,8 @@ export class Car {
     // contact. Once airborne, world gravity acts vertically in the suspension
     // integrator and the ground beneath the car no longer pulls it along a hill.
     fwd+=slope.gravityAcceleration*groundedFraction*dt;
-    if(climbEnvelope.excessAngle>0&&fwd*driveDirection>climbEnvelope.maxUphillSpeed){
+    if(groundedWheels>=2&&climbEnvelope.excessAngle>0
+      &&fwd*driveDirection>climbEnvelope.maxUphillSpeed){
       fwd=driveDirection*climbEnvelope.maxUphillSpeed;
     }
     const maxSpeed=this.spec.topSpeed/3.6*surfaceInfo.speed*(boost?1.045:1);
