@@ -2754,8 +2754,8 @@ class Car {
     side+=(frontSideForce+rearLateralForce)/this.spec.mass*dt;
     fwd+=frontForwardForce/this.spec.mass*dt;
     side+=slope.lateralGravityAcceleration*groundedFraction*dt;
-    // Only weak aerodynamic side drag remains; tyre slip forces, not an
-    // arbitrary exponential brake, recover the car from lateral motion.
+    // Ground contact scrubs residual sideways motion before it can build into
+    // a sustained slide. The effect fades when the vehicle leaves the surface.
     side*=Math.exp(-((1.05+0.02*tyreSpeed)*groundedFraction)*dt);
 
     const yawInertia=Math.max(1000,this.spec.mass*(this.suspensionSetup.length**2+this.suspensionSetup.width**2)/12);
