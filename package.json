@@ -1,8 +1,8 @@
 {
   "name": "openroad-horizon-drive",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "private": true,
-  "description": "Procedural open-world driving game with slope-aware vehicle physics, expanded world systems and categorized regression tests",
+  "description": "Procedural open-world driving game with combined-slip tyre dynamics, terrain-normal suspension and regression-tested vehicle physics",
   "type": "module",
   "scripts": {
     "dev": "python3 -m http.server 8000",
