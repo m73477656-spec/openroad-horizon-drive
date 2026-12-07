@@ -12,8 +12,10 @@ function clamp(value, min, max) {
 export const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
 export const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
-/** Speed-sensitive wheel angle: at road speed a full steering input must not
- * ask a tyre for several times its available lateral acceleration. */
+/** Map player steering to a useful road-wheel angle.
+ * The geometric cornering term still tapers with speed, but a tyre-slip
+ * allowance prevents steering authority collapsing toward zero at motorway
+ * speeds. The tyre force model, not an angle clamp, enforces the grip limit. */
 export function vehicleSteeringAngle(input, speed, grip, normalAcceleration = GRAVITY, wheelbase = VEHICLE_WHEELBASE) {
   const steer = Number.isFinite(input) ? clamp(input, -1, 1) : 0;
   const velocity = Number.isFinite(speed) ? Math.max(0, Math.abs(speed)) : 0;
@@ -22,7 +24,11 @@ export function vehicleSteeringAngle(input, speed, grip, normalAcceleration = GR
   const base = Number.isFinite(wheelbase) ? Math.max(1.5, wheelbase) : VEHICLE_WHEELBASE;
   const lateralLimit = mu * normal;
   const speedSquared = Math.max(4, velocity * velocity);
-  const maximumWheelAngle = clamp(Math.atan(base * lateralLimit * 1.28 / speedSquared), 0.006, 0.55);
+  // About 4.3 degrees of tyre slip authority is retained at high speed. This
+  // is steering demand, not extra grip: progressive tyre forces cap the result.
+  const tyreSlipAllowance = 0.075 * clamp(mu / 1.0, 0.65, 1.15);
+  const geometricAngle = Math.atan(base * lateralLimit * 0.92 / speedSquared);
+  const maximumWheelAngle = clamp(tyreSlipAllowance + geometricAngle, 0.075, 0.60);
   return steer * maximumWheelAngle;
 }
 
@@ -31,7 +37,7 @@ export function vehicleCorneringStiffness(spec = {}, speedFactor = 1) {
   const mass = Number.isFinite(spec?.mass) ? Math.max(500, spec.mass) : 1500;
   const handling = Number.isFinite(spec?.handling) ? clamp(spec.handling / 8.5, 0.9, 1.18) : 1;
   const speed = Number.isFinite(speedFactor) ? clamp(speedFactor, 0, 1) : 0;
-  return mass * 82 * handling * speed;
+  return mass * 110 * handling * speed;
 }
 
 /** Progressive tyre saturation keeps breakaway smooth instead of hard-clipping

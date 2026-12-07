@@ -94,10 +94,10 @@ assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.86, 'slope contact width must match t
 const lowSpeedSteering = vehicleSteeringAngle(1, 8, 1.08, 9.81);
 const highwaySteering = vehicleSteeringAngle(1, 30, 1.08, 9.81);
 const motorwaySteering = vehicleSteeringAngle(1, 50, 1.08, 9.81);
-assert.ok(lowSpeedSteering > highwaySteering * 8,
-  'steering lock must decrease with speed instead of demanding impossible lateral acceleration');
-assert.ok(highwaySteering > motorwaySteering && highwaySteering < 0.06,
-  'high-speed steering input must stay inside the tyre lateral-acceleration envelope');
+assert.ok(lowSpeedSteering > highwaySteering * 3,
+  'steering lock must reduce with speed without collapsing to a near-zero angle');
+assert.ok(highwaySteering > 0.09 && motorwaySteering > 0.075 && highwaySteering > motorwaySteering,
+  'high-speed steering must retain useful road-wheel angle while tapering progressively');
 const lowHandlingStiffness = vehicleCorneringStiffness({ mass: 1500, handling: 7.5 }, 1);
 const highHandlingStiffness = vehicleCorneringStiffness({ mass: 1500, handling: 9.8 }, 1);
 assert.ok(highHandlingStiffness > lowHandlingStiffness,
@@ -231,6 +231,32 @@ for (let frame = 0; frame < 18; frame++) {
 assert.ok(sustainedYawRate > 0.1, 'sustained steering must build measurable angular momentum');
 assert.ok(Math.abs(corneringCar.yawRate) > 0.015,
   'yaw angular momentum must persist briefly after steering input is released');
+
+// At road speed, a moderate steering input must create a clear, symmetric turn.
+// The displayed front wheels must use the exact same angle as the tyre model.
+function simulateRoadSpeedTurn(direction, initialSpeed = 35) {
+  const car = new Car(vehicleSpec, null, 0, 0);
+  car.y = 11.985;
+  car.vz = -initialSpeed;
+  car.forwardSpeed = initialSpeed;
+  for (let frame = 0; frame < 90; frame++) {
+    car.update(1 / 60, {
+      throttle: 0, brake: 0, steer: direction * 0.45, handbrake: false, boost: false
+    }, flatWorld);
+  }
+  return car;
+}
+const rightRoadTurn = simulateRoadSpeedTurn(1);
+const leftRoadTurn = simulateRoadSpeedTurn(-1);
+assert.ok(rightRoadTurn.steeringAngle > 0.035 && leftRoadTurn.steeringAngle < -0.035,
+  'front wheel angle must remain useful and follow the steering direction at road speed');
+assert.ok(rightRoadTurn.yawRate > 0.10 && leftRoadTurn.yawRate < -0.10,
+  'moderate steering must produce a clear yaw response in both directions');
+assert.ok(rightRoadTurn.x > 0.5 && leftRoadTurn.x < -0.5,
+  'the car trajectory must bend in the requested direction, not continue straight');
+assert.ok(Math.abs(rightRoadTurn.x + leftRoadTurn.x) < 0.05
+  && Math.abs(rightRoadTurn.z - leftRoadTurn.z) < 0.05,
+  'left and right steering must be symmetric rather than pulling the car to one side');
 
 // An airborne vehicle must not gain engine, braking, or cornering force from the
 // terrain plane underneath it. Its horizontal momentum is reduced only by air drag.
