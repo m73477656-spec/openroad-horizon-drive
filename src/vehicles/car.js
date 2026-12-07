@@ -1,7 +1,7 @@
 import { MeshBuilder } from '../rendering/mesh.js';
 import { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } from '../core/math.js';
 import { modelMatrix } from '../rendering/renderer.js';
-import { sampleVehicleSlope, availableLongitudinalTraction } from './slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution } from './slope-physics.js';
 import { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
 import { buildVehicleDetailMesh } from './vehicle-geometry.js';
 
@@ -11,15 +11,6 @@ function hexColor(hex) {
 }
 function darken(color, amount) { return color.map(v => v * amount); }
 function brighten(color, amount) { return color.map(v => clamp(v + amount, 0, 1)); }
-
-const DRIVE_AXLE_TRACTION_FACTOR = Object.freeze({ AWD: .88, FWD: .70, RWD: .66 });
-function drivenAxleTractionFactor(spec) {
-  const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')) return DRIVE_AXLE_TRACTION_FACTOR.AWD;
-  if (layout === 'FWD' || layout.includes('FRONT')) return DRIVE_AXLE_TRACTION_FACTOR.FWD;
-  if (layout === 'RWD' || layout.includes('REAR')) return DRIVE_AXLE_TRACTION_FACTOR.RWD;
-  return .72;
-}
 
 export const CAR_DESIGNS = ['coupe','hyper','grand-tourer','track','rally','electric','muscle','drift','roadster','prototype','retro','offroad','touring','wedge','super-sedan'];
 const DESIGN_PROFILES = {
@@ -59,7 +50,7 @@ export function vehicleCollisionDimensions(spec = {}) {
 }
 
 function wheelMesh(gl, spec, design) {
-  const b = new MeshBuilder(), radius = design === 'rally' ? .43 : .405, width = design === 'muscle' || design === 'drift' ? .34 : .29, segments = 24;
+  const b = new MeshBuilder(), radius = design === 'rally' ? .395 : .36, width = design === 'muscle' || design === 'drift' ? .30 : .26, segments = 24;
   const tire = [.025, .033, .041], sidewall = [.07, .08, .09], rim = spec.wheelColor ? hexColor(spec.wheelColor) : [.48, .54, .58];
   for (let i = 0; i < segments; i++) {
     const a = i / segments * Math.PI * 2, c = (i + 1) / segments * Math.PI * 2;
@@ -352,19 +343,19 @@ function makeInterior(gl,spec,design){
 export function buildCarVisual(gl, spec) {
   const design = carDesignFor(spec);
   const style=Math.abs(spec.interiorStyle??0)%6,shape=DESIGN_PROFILES[design]||DESIGN_PROFILES.coupe;
-  return { body: makeBody(gl, spec, design), details: buildVehicleDetailMesh(gl, spec, design, shape), wheels: wheelMesh(gl, spec, design), wheelRadius:design==='rally'?.43:.405, lights: makeLights(gl, spec, design), interior: makeInterior(gl,spec,design), design,
+  return { body: makeBody(gl, spec, design), details: buildVehicleDetailMesh(gl, spec, design, shape), wheels: wheelMesh(gl, spec, design), wheelRadius:design==='rally'?.395:.36, lights: makeLights(gl, spec, design), interior: makeInterior(gl,spec,design), design,
     cockpit:{eye:[-.30,1.10+(shape.roof-1.35)*.18+(style%3)*.018,.10],look:[0,-.17,-32],fov:Math.PI/2.55+(style===3?.025:0)}, hood:{forward:shape.length*.31,height:.02} };
 }
 
 export class Car {
   constructor(spec, visual, x = 0, z = 0) {
     this.spec = spec; this.visual = visual; this.x = x; this.z = z; this.y = 0; this.yaw = 0;
-    this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.wheelSpin = 0;
+    this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.yawRate = 0; this.wheelSpin = 0;
     this.steer = 0; this.rpm = .12; this.gear = 1; this.nitro = 100; this.boosting = false;
     this.driftPoints = 0; this.driftTimer = 0; this.bounce = 0; this.bounceVelocity = 0;
     this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
     this.pitch=0;this.roll=0;this.verticalVelocity=0;this.pitchVelocity=0;this.rollVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
-    this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.43:.405)};
+    this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.395:.36)};
     this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;
     this._chassisGroundPoints=createChassisGroundProbePoints(this.suspensionSetup);
     this.suspensionTelemetry={groundedWheels:4,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
@@ -374,41 +365,41 @@ export class Car {
   }
   reset(world) {
     this.x = 0; this.z = 0; this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015; this.yaw = 0;
-    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.collisionYawRate = 0; this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
+    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.yawRate = 0; this.collisionYawRate = 0; this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
   }
   update(dt,input,world,frameEnvironment=null){
     dt=Math.min(dt,.04);
     const f0=[Math.sin(this.yaw),-Math.cos(this.yaw)],r0=[Math.cos(this.yaw),Math.sin(this.yaw)];
     let fwd=this.vx*f0[0]+this.vz*f0[1],side=this.vx*r0[0]+this.vz*r0[1];
-    const speed=Math.abs(fwd),sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw),surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
-    const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1,road=surfaceInfo.type==='asphalt'||surfaceInfo.type==='shoulder';
+    const speed=Math.abs(fwd);
+    const sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
+    const surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
+    const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1;
     const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/9.7),.22,1.05);
     const slope=sampleVehicleSlope(world,this.x,this.z,this.yaw);
-    // The full tyre budget is used for braking and lateral support. Engine torque
-    // is restricted to the load carried by the driven axle(s), so AWD retains a
-    // climbing advantage without inventing extra friction on steep surfaces.
-    const tireTraction=availableLongitudinalTraction(slope,grip);
-    // Preserve the catalogue's tuned acceleration on near-level roads. As the
-    // combined incline grows, progressively remove that flat-road reserve and
-    // restrict uphill drive force to the load carried by the driven axle(s).
-    const slopeInfluence=clamp((slope.totalAngle-.10)/.32,0,1);
-    const slopeBlend=slopeInfluence*slopeInfluence*(3-2*slopeInfluence);
-    const driveGripScale=1.25-.25*slopeBlend;
-    const driveAxleShare=1+(drivenAxleTractionFactor(this.spec)-1)*slopeBlend;
-    const driveTractionLimit=availableLongitudinalTraction(slope,grip*driveGripScale,driveAxleShare);
+    const groundedWheels=clamp(Number(this.suspensionTelemetry?.groundedWheels??4),0,4);
+    const groundedFraction=groundedWheels/4;
+
+    const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
+    const boost=!!input.boost&&this.nitro>0&&throttle>.3;
+    this.boosting=boost;
+    const massFactor=1500/this.spec.mass;
+    const driveTraction=clamp(.58+grip*.48,.62,1.08);
+    const engineAcceleration=(5.4+this.spec.power/105)*massFactor*driveTraction*(1+(boost?.42:0)*this.spec.boost);
+    const estimatedLongitudinalAcceleration=engineAcceleration*throttle-20.5*brake;
+    const axleLoads=vehicleAxleLoadDistribution(this.spec,slope,estimatedLongitudinalAcceleration);
+
+    // Tyres only generate drive/braking/cornering forces while they are actually
+    // supported by the ground. Airborne cars retain momentum but cannot steer or
+    // accelerate through tyres that are no longer touching the surface.
+    const tireTraction=availableLongitudinalTraction(slope,grip)*groundedFraction;
+    const driveTractionLimit=availableLongitudinalTraction(slope,grip,axleLoads.drivenShare)*groundedFraction;
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
     this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;
     this.surface=surfaceInfo.type;
-    const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
-    const boost=!!input.boost&&this.nitro>0&&throttle>.3;this.boosting=boost;
-    const massFactor=1500/this.spec.mass;
-    const driveTraction=clamp(.58+grip*.48,.62,1.08);
-    const engineAcceleration=(5.4+this.spec.power/105)*massFactor*driveTraction*(1+(boost?.42:0)*this.spec.boost);
-    // Engine force cannot exceed the tire/surface friction budget. The normal
-    // component of gravity decreases on steep slopes, so available drive force
-    // falls naturally instead of allowing a car to climb arbitrarily steep faces.
+
     const driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     const brakeDeceleration=Math.min(20.5,tireTraction);
     // S is a brake while moving forward and becomes reverse drive below walking speed.
@@ -423,46 +414,56 @@ export class Car {
       fwd*=Math.exp(-10*dt);
     }
     if(Math.abs(fwd)<.10&&throttle===0&&brake===0)fwd=0;
-    // Gravity acts along the surface tangent on every frame. Uphill travel is
-    // slowed, a car without enough traction rolls back, and downhill travel
-    // accelerates naturally. Applying this before the speed clamp also keeps
-    // downhill speed bounded by the vehicle's configured top speed.
-    fwd+=slope.gravityAcceleration*dt;
+
+    // Ground gravity is tangent to the sampled surface only while tyres are in
+    // contact. Once airborne, world gravity acts vertically in the suspension
+    // integrator and the ground beneath the car no longer pulls it along a hill.
+    fwd+=slope.gravityAcceleration*groundedFraction*dt;
     const maxSpeed=this.spec.topSpeed/3.6*surfaceInfo.speed*(boost?1.045:1);
     const reverseMax=Math.min(18,this.spec.topSpeed/3.6*.24);
     fwd=clamp(fwd,-reverseMax,maxSpeed);
-    const drag=surfaceInfo.rolling+Math.abs(fwd)*.00055;
-    fwd*=Math.exp(-drag*dt);
+    const airSpeed=Math.hypot(fwd,side);
+    const velocityDrag=Math.exp(-(surfaceInfo.rolling*groundedFraction+.00055*airSpeed)*dt);
+    fwd*=velocityDrag;
+    side*=velocityDrag;
 
-    // Bicycle-model steering: turn radius grows naturally with speed; no artificial lane magnet.
+    // Dynamic bicycle model: the front and rear tyres build lateral force from
+    // slip angle. Their force difference produces yaw acceleration, while the
+    // body keeps its angular momentum instead of being assigned a turn rate
+    // directly from the steering wheel.
     this.steer=damp(this.steer,steer,10,dt);
-    const steerAngle=lerp(.43,.062,clamp(speed/58,0,1));
-    const wheelBase=2.72;
-    const handlingFactor=clamp(this.spec.handling/8.8,.76,1.14);
-    let yawRate=(fwd/wheelBase)*Math.tan(this.steer*steerAngle*handlingFactor);
-    const understeer=clamp(1-(speed/58)*Math.max(0,1-grip)*.68,.58,1.02);
-    yawRate*=understeer;
-    if(handbrake&&speed>6)yawRate*=1.18;
-    yawRate=clamp(yawRate,-.92,.92);
-    // Preserve the velocity vector in world space while the chassis rotates, then
-    // project it into the new vehicle frame. This creates natural slip/yaw inertia.
+    const wheelBase=2.72,frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
+    const tyreSpeed=Math.abs(fwd),speedFactor=clamp(tyreSpeed/2.5,0,1);
+    const steeringAngle=this.steer*lerp(.43,.062,clamp(tyreSpeed/58,0,1));
+    const travelSign=fwd<-.2?-1:1;
+    let yawVelocity=clamp((Number.isFinite(this.yawRate)?this.yawRate:0)+(Number.isFinite(this.collisionYawRate)?this.collisionYawRate:0),-1.8,1.8);
+    this.collisionYawRate=0;
+    const speedForSlip=Math.max(1.5,tyreSpeed);
+    const frontSlip=Math.atan2(side+frontArm*yawVelocity,speedForSlip)-steeringAngle;
+    const rearSlip=Math.atan2(side-rearArm*yawVelocity,speedForSlip);
+    const corneringStiffness=this.spec.mass*52*speedFactor;
+    const rearGripScale=handbrake?.34:1;
+    const frontForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.frontShare*groundedFraction;
+    const rearForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction*rearGripScale;
+    const frontLateralForce=clamp(-corneringStiffness*axleLoads.frontShare*frontSlip*travelSign,-frontForceLimit,frontForceLimit);
+    const rearLateralForce=clamp(-corneringStiffness*axleLoads.rearShare*rearSlip*travelSign,-rearForceLimit,rearForceLimit);
+    side+=(frontLateralForce+rearLateralForce)/this.spec.mass*dt;
+    side+=slope.lateralGravityAcceleration*groundedFraction*dt;
+    if(handbrake&&tyreSpeed>7){side+=this.steer*tyreSpeed*.075*dt;fwd*=1-.045*dt;}
+
+    const yawInertia=Math.max(1000,this.spec.mass*(this.suspensionSetup.length**2+this.suspensionSetup.width**2)/12);
+    const yawTorque=frontArm*frontLateralForce-rearArm*rearLateralForce;
+    yawVelocity+=yawTorque/yawInertia*dt;
+    yawVelocity=clamp(yawVelocity,-1.8,1.8);
+    yawVelocity*=Math.exp(-(groundedFraction>0?.12:.22)*dt);
     const velocityX=f0[0]*fwd+r0[0]*side,velocityZ=f0[1]*fwd+r0[1]*side;
-    yawRate=clamp(yawRate+this.collisionYawRate,-1.25,1.25);
-    this.collisionYawRate*=Math.exp(-3.0*dt);
-    this.yaw+=yawRate*dt;
+    this.yaw+=yawVelocity*dt;
+    this.yawRate=yawVelocity;
     const f=[Math.sin(this.yaw),-Math.cos(this.yaw)],r=[Math.cos(this.yaw),Math.sin(this.yaw)];
     fwd=velocityX*f[0]+velocityZ*f[1];side=velocityX*r[0]+velocityZ*r[1];
-
-    // Tire lateral force is friction-limited. Handbrake deliberately reduces rear-axle grip.
-    const lateralGrip=grip*(handbrake?.34:1);
-    const lateralDamping=handbrake?1.7:lerp(3.2,7.8,clamp(lateralGrip,0,1));
-    side+=slope.lateralGravityAcceleration*dt;
-    const lateralForceLimit=slope.normalAcceleration*lateralGrip;
-    const lateralDelta=clamp(-side,-lateralForceLimit*dt,lateralForceLimit*dt);
-    side+=lateralDelta;
-    side*=Math.exp(-lateralDamping*dt);
-    if(handbrake&&speed>7){side+=this.steer*speed*.075*dt;fwd*=1-.045*dt;}
-    // No positional or heading correction pulls the car back onto the road.
+    this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
+    this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
+    this.vx=f[0]*fwd+r[0]*side;this.vz=f[1]*fwd+r[1]*side;
     const slipAngle=Math.atan2(side,Math.max(1,Math.abs(fwd)));
     this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
     this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
