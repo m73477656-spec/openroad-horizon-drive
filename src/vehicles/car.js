@@ -365,7 +365,7 @@ export class Car {
   }
   reset(world) {
     this.x = 0; this.z = 0; this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015; this.yaw = 0;
-    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.yawRate = 0; this.collisionYawRate = 0; this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
+    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.yawRate = 0; this.collisionYawRate = 0; this.steer=0;this.steeringAngle=0;this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
   }
   update(dt,input,world,frameEnvironment=null){
@@ -562,14 +562,14 @@ export class Car {
     renderer.drawMesh(this.visual.details, base,{receiveShadow:false});
     renderer.drawMesh(this.visual.lights, base,{receiveShadow:false});
     for (const side of [-1, 1]) for (const axle of [-1, 1]) {
-      const x=side*.86,z=axle*1.43,steerAngle=axle<0?this.steer*.42:0;
+      const x=side*.86,z=axle*1.43,steerAngle=axle<0?(this.steeringAngle||0):0;
       const compressionIndex=(axle<0?2:0)+(side>0?1:0);
       const localWheelY=(this.visual.wheelRadius||.405)+.015+(this.wheelCompression?.[compressionIndex]||0);
       // Wheels are children of the same body transform (including pitch and roll).
       // Only bounded suspension travel changes their local Y; world-height steps at
       // road edges cannot pull a wheel away from the car body.
       let wheelLocal;
-      const parked=Math.abs(this.wheelSpin)<1e-9&&Math.abs(this.steer)<1e-9;
+      const parked=Math.abs(this.wheelSpin)<1e-9&&Math.abs(this.steeringAngle||0)<1e-9;
       const cacheKey=parked?`${this.visual.wheelRadius||.405}|${this.wheelCompression?.join(',')||'0,0,0,0'}`:'';
       if(parked&&this._parkedWheelMatrixKeys?.[compressionIndex]===cacheKey&&this._parkedWheelMatrices?.[compressionIndex])wheelLocal=this._parkedWheelMatrices[compressionIndex];
       else{
