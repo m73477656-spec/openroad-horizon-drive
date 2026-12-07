@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, vehicleDownhillSpeedLimit, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, combinedSlipLateralLimit, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, vehicleDownhillSpeedLimit, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, combinedSlipLateralLimit, combinedSlipLongitudinalLimit, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
 import { terrainMeshHeightAt, World } from '../../../src/world/world.js';
 import { Car } from '../../../src/vehicles/car.js';
 import { CARS } from '../../../src/vehicles/cars.js';
@@ -147,6 +147,10 @@ assert.ok(Math.abs(combinedSlipLateralLimit(5000, 1, 3000) - 4000) < 1e-8,
   'longitudinal drive force must consume the shared tyre friction budget');
 assert.equal(combinedSlipLateralLimit(5000, 1, 5000), 0,
   'a tyre at its longitudinal friction limit must have no remaining lateral capacity');
+assert.equal(combinedSlipLongitudinalLimit(5000, 1, 0), 5000,
+  'a tyre with no lateral demand must retain its full longitudinal capacity');
+assert.ok(Math.abs(combinedSlipLongitudinalLimit(5000, 1, 3000) - 4000) < 1e-8,
+  'lateral cornering demand must reserve the matching share of longitudinal grip');
 
 // Physics samples must interpolate the same two triangles that addTerrain emits.
 const terrainStep = 240 / 36, meshTerrain = (x, z) => x * z;
@@ -252,6 +256,24 @@ function simulateGrade(spec, angleDegrees, frames = 240, options = {}) {
 const rwdSpec = CARS.find(car => car.drive === 'RWD' && Number.isFinite(car.power) && Number.isFinite(car.mass));
 const awdSpec = CARS.find(car => car.drive === 'AWD' && Number.isFinite(car.power) && Number.isFinite(car.mass));
 assert.ok(rwdSpec && awdSpec, 'catalog must include RWD and AWD vehicles');
+
+// Digital full throttle must not spend all rear-axle grip longitudinally when
+// the driver asks for a normal road-speed corner. This was the cause of the
+// permanent power-oversteer regression in the previous release.
+const rwdCornerWorld=makePhysicsWorld(0);
+const rwdCornerCar=new Car(rwdSpec,null,0,0);
+rwdCornerCar.y=-0.015;
+rwdCornerCar.vz=-20;
+rwdCornerCar.forwardSpeed=20;
+for(let frame=0;frame<240;frame++){
+  rwdCornerCar.suspensionTelemetry.groundedWheels=4;
+  rwdCornerCar.update(1/60,{throttle:1,brake:0,steer:0.22,handbrake:false,boost:false},rwdCornerWorld);
+}
+const rwdCornerSlip=Math.atan2(rwdCornerCar.sideSpeed,Math.max(1,Math.abs(rwdCornerCar.forwardSpeed)));
+assert.ok(Math.abs(rwdCornerSlip)<0.13,
+  `a rear-drive car must hold a normal full-throttle arc without sustained drift (slip=${(rwdCornerSlip*180/Math.PI).toFixed(1)} deg, v=${rwdCornerCar.forwardSpeed.toFixed(1)} m/s, yawRate=${rwdCornerCar.yawRate.toFixed(2)} rad/s)`);
+assert.ok(Math.abs(rwdCornerCar.rearLateralForce)>250,
+  'the rear axle must retain real lateral force while accelerating through a corner');
 const rwdModerate = simulateGrade(rwdSpec, 20);
 const rwdComfortableGrade = simulateGrade(rwdSpec, 16, 240);
 const rwdExcessive = simulateGrade(rwdSpec, 50);
