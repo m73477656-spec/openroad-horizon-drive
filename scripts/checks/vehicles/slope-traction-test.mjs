@@ -213,6 +213,11 @@ function simulateDownhill(brakeInput) {
   car.vz = -20;
   car.forwardSpeed = 20;
   for (let frame = 0; frame < 120; frame++) {
+    // Isolate the brake/tyre-force law from suspension integration here. The
+    // separate suspension regression checks that steep-plane wheel contacts
+    // are maintained, while this test supplies an explicit four-tyre contact
+    // state to compare brake force against coasting under identical conditions.
+    car.suspensionTelemetry.groundedWheels = 4;
     car.update(1 / 60,
       { throttle: 0, brake: brakeInput, steer: 0, handbrake: false, boost: false },
       controlledDownhillWorld);
