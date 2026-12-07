@@ -115,7 +115,7 @@ const edgeSurfaces=[],edgeForward=[Math.sin(edgeYaw),-Math.cos(edgeYaw)],edgeRig
 for(const longitudinal of [-1,1])for(const lateral of [-1,1]){const wx=edgeX+edgeForward[0]*longitudinal*1.43+edgeRight[0]*lateral*.94,wz=edgeZ+edgeForward[1]*longitudinal*1.43+edgeRight[1]*lateral*.94;edgeSurfaces.push(world.surfaceAt(wx,wz,edgeYaw));}
 assert.ok(edgeSurfaces.includes('asphalt')&&edgeSurfaces.some(type=>type!=='asphalt'),'transition test must straddle the asphalt edge');
 const edgeDraws=[];edgeCar.visual={wheelRadius:.405};edgeCar.draw({drawMesh:(mesh,matrix)=>edgeDraws.push(matrix)},0,false);
-const edgeWheelErrors=[2,0,3,1].map((index,i)=>{const matrix=edgeDraws[i+3];return matrix[13]-.405*edgeCar.suspensionTelemetry.normalY-edgeCar.wheelSurfaceHeights[index];});
+const edgeWheelErrors=[2,0,3,1].map((index,i)=>{const matrix=edgeDraws[i+3];return matrix[13]-.405*Math.hypot(matrix[5],matrix[9])-edgeCar.wheelSurfaceHeights[index];});
 assert.ok(Math.max(...edgeWheelErrors.map(Math.abs))<.01,`wheel bottoms must track the road/terrain transition within 1 cm; errors=${edgeWheelErrors.join(',')}`);
 // Dynamic crossing test: move a car from the asphalt lane, across the shoulder,
 // onto gravel. All four tire bottoms must continue following their sampled
@@ -129,7 +129,7 @@ for(let frame=0;frame<=160;frame++){
  transitionCar.update(1/60,{throttle:0,brake:0,steer:0,handbrake:false,boost:false},world);
  const matrices=[];transitionCar.draw({drawMesh:(mesh,matrix)=>matrices.push(matrix)},frame/60,false);
  const bob=0; // visual wall-clock bob removed; chassis pose is driven only by physics
- const errors=[2,0,3,1].map((index,i)=>{const matrix=matrices[i+3];return matrix[13]-bob-.405*transitionCar.suspensionTelemetry.normalY-transitionCar.wheelSurfaceHeights[index];});
+ const errors=[2,0,3,1].map((index,i)=>{const matrix=matrices[i+3];return matrix[13]-bob-.405*Math.hypot(matrix[5],matrix[9])-transitionCar.wheelSurfaceHeights[index];});
  dynamicWheelError=Math.max(dynamicWheelError,...errors.map(Math.abs));
  maxWheelTravel=Math.max(maxWheelTravel,...transitionCar.wheelCompression.map(Math.abs));
  if(frame===0)firstTransitionSurface=transitionCar.surface;if(frame===160)lastTransitionSurface=transitionCar.surface;
@@ -146,7 +146,7 @@ for(let frame=0;frame<=160;frame++){
  const offset=2+frame*.055;rallyTransitionCar.x=CHUNK_SIZE+edgeInfo.normal[0]*offset;rallyTransitionCar.z=edgeInfo.centerZ+edgeInfo.normal[1]*offset;
  rallyTransitionCar.update(1/60,{throttle:0,brake:0,steer:0,handbrake:false,boost:false},world);
  const matrices=[];rallyTransitionCar.draw({drawMesh:(mesh,matrix)=>matrices.push(matrix)},frame/60,false);const bob=0; // visual wall-clock bob removed; chassis pose is driven only by physics
- const errors=[2,0,3,1].map((index,i)=>{const matrix=matrices[i+3];return matrix[13]-bob-.43*rallyTransitionCar.suspensionTelemetry.normalY-rallyTransitionCar.wheelSurfaceHeights[index];});
+ const errors=[2,0,3,1].map((index,i)=>{const matrix=matrices[i+3];return matrix[13]-bob-.43*Math.hypot(matrix[5],matrix[9])-rallyTransitionCar.wheelSurfaceHeights[index];});
  rallyWheelError=Math.max(rallyWheelError,...errors.map(Math.abs));rallyMaxTravel=Math.max(rallyMaxTravel,...rallyTransitionCar.wheelCompression.map(Math.abs));
 }
 assert.ok(rallyWheelError<.01,`larger rally tyres must track their contact plane within 1 cm; error=${(rallyWheelError*100).toFixed(4)} cm`);
@@ -219,7 +219,7 @@ for(const section of steepSections){
  for(let frame=0;frame<120;frame++){
   const current=steepWorld.roadInfoAt(car.x,car.z,car.yaw);let targetYaw=Math.atan2(current.tangent[0],-current.tangent[1]);if(Math.cos(targetYaw-car.yaw)<0)targetYaw=wrapAngle(targetYaw+Math.PI);targetYaw=wrapAngle(targetYaw-current.offset*.012);
   const steer=clamp(wrapAngle(targetYaw-car.yaw)*1.6,-1,1);car.update(1/60,{throttle:.35,brake:0,steer,handbrake:false,boost:false},steepWorld);lastSurface=car.surface;
-  const matrices=[];car.draw({drawMesh:(mesh,matrix)=>matrices.push(matrix)},frame/60,false);const bob=0,errors=[2,0,3,1].map((index,i)=>matrices[i+3][13]-bob-(steepVisual.wheelRadius||.405)*car.suspensionTelemetry.normalY-car.wheelSurfaceHeights[index]);
+  const matrices=[];car.draw({drawMesh:(mesh,matrix)=>matrices.push(matrix)},frame/60,false);const bob=0,errors=[2,0,3,1].map((index,i)=>matrices[i+3][13]-bob-(steepVisual.wheelRadius||.405)*Math.hypot(matrices[i+3][5],matrices[i+3][9])-car.wheelSurfaceHeights[index]);
   wheelError=Math.max(wheelError,...errors.map(Math.abs));maxWheelTravel=Math.max(maxWheelTravel,...car.wheelCompression.map(Math.abs));maxPitch=Math.max(maxPitch,Math.abs(car.pitch));maxRoll=Math.max(maxRoll,Math.abs(car.roll));
  }
  assert.ok(lastSurface==='asphalt'||lastSurface==='shoulder',`${section.name}: car should remain on the drivable road, ended on ${lastSurface}`);
