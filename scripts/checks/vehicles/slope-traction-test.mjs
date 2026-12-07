@@ -13,6 +13,20 @@ const flatWorld = {
   resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
 };
 const flat = sampleVehicleSlope(flatWorld, 0, 0, 0);
+
+// Static prop impacts should dissipate nearly all normal and tangential speed,
+// not reflect the car at the old 28% restitution setting.
+const staticCollisionWorld = Object.create(World.prototype);
+staticCollisionWorld.maxCollisionRadius = 1;
+staticCollisionWorld.collisionGrid = new Map([
+  ["0,0", [{ obstacle: { x: 0, z: 0, radius: 1, type: "tree" } }]]
+]);
+const propImpact = staticCollisionWorld.resolveVehicleCollision(0, 0, -10, 8, 1);
+assert.ok(propImpact.hit, 'static obstacle contact must be detected');
+assert.ok(propImpact.vx > 0 && propImpact.vx < 0.5,
+  'static obstacle contact must have very low normal rebound');
+assert.ok(Math.abs(propImpact.vz) < 1e-8,
+  'static obstacle friction must remove tangential sliding on a strong impact');
 assert.ok(Math.abs(flat.grade) < 1e-12, 'flat ground must have zero grade');
 assert.ok(Math.abs(flat.angle) < 1e-12, 'flat ground must have zero slope angle');
 assert.ok(Math.abs(flat.gravityAcceleration) < 1e-12, 'flat ground must have no longitudinal gravity force');
