@@ -1,7 +1,8 @@
 import { MeshBuilder } from '../rendering/mesh.js';
 import { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } from '../core/math.js';
 import { modelMatrix } from '../rendering/renderer.js';
-import { sampleVehicleSlope, availableLongitudinalTraction, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from './slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction } from './slope-physics.js';
+import { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
 import { buildVehicleDetailMesh } from './vehicle-geometry.js';
 
 function hexColor(hex) {
@@ -362,13 +363,18 @@ export class Car {
     this.steer = 0; this.rpm = .12; this.gear = 1; this.nitro = 100; this.boosting = false;
     this.driftPoints = 0; this.driftTimer = 0; this.bounce = 0; this.bounceVelocity = 0;
     this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
-    this.pitch=0;this.roll=0;this.verticalVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
+    this.pitch=0;this.roll=0;this.verticalVelocity=0;this.pitchVelocity=0;this.rollVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
+    this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.43:.405)};
+    this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;
+    this._chassisGroundPoints=createChassisGroundProbePoints(this.suspensionSetup);
+    this.suspensionTelemetry={groundedWheels:4,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
+    this.chassisContactStats={contacts:0,maxPenetration:0,residualPenetration:0};
     this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
     this._parkedWheelMatrices=new Array(4);this._parkedWheelMatrixKeys=new Array(4).fill('');
   }
   reset(world) {
     this.x = 0; this.z = 0; this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015; this.yaw = 0;
-    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.collisionYawRate = 0; this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
+    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.collisionYawRate = 0; this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
   }
   update(dt,input,world,frameEnvironment=null){
@@ -483,45 +489,12 @@ export class Car {
     // Reuse the frame's single surface sample for effects/HUD. The next frame
     // refreshes it at the post-collision position before applying tire forces.
 
-    // Four-corner suspension sampling gives pitch/roll over uneven terrain without changing mesh density.
-    const wheelBaseHalf=VEHICLE_CONTACT_HALF_LENGTH,trackHalf=VEHICLE_CONTACT_HALF_WIDTH,wheelPoints=[];
-    for(const longitudinal of [-1,1])for(const lateral of [-1,1]){
-      const wx=this.x+nf[0]*longitudinal*wheelBaseHalf+nr[0]*lateral*trackHalf;
-      const wz=this.z+nf[1]*longitudinal*wheelBaseHalf+nr[1]*lateral*trackHalf;
-      wheelPoints.push(world.surfaceHeightAt?.(wx,wz,this.yaw) ?? world.heightAt(wx,wz));
-    }
-    const rear=(wheelPoints[0]+wheelPoints[1])*.5,front=(wheelPoints[2]+wheelPoints[3])*.5;
-    const left=(wheelPoints[0]+wheelPoints[2])*.5,right=(wheelPoints[1]+wheelPoints[3])*.5;
-    const targetPitch=clamp(Math.atan2(front-rear,wheelBaseHalf*2),-.20,.20);
-    const targetRoll=clamp(Math.atan2(right-left,trackHalf*2)+this.lateralG*.018,-.18,.18);
-    this.pitch=damp(this.pitch,targetPitch+clamp(this.longitudinalG*.012,-.035,.035),7.5,dt);
-    this.roll=damp(this.roll,targetRoll,8.5,dt);
-    // Wheel local center is +0.42 m and tire radius is 0.405 m: the
-    // bottom of the tire is car.y + 0.015 m. Keep this contact offset
-    // consistent on raised asphalt, shoulders and natural terrain.
-    const averageSurface=wheelPoints.reduce((a,b)=>a+b,0)/4;
-    this.wheelSurfaceHeights=wheelPoints.slice();
-    const ground=averageSurface-.015;
-    const spring=clamp(20-this.spec.mass/220,11,16),damper=clamp(6.4-this.spec.mass/1200,4.5,6.4);
-    const acceleration=(ground-this.y)*spring-this.verticalVelocity*damper;
-    this.verticalVelocity+=acceleration*dt;this.y+=this.verticalVelocity*dt;
-    this.y=Math.max(ground-.13,Math.min(ground+.25,this.y));
-    // Suspension travel is chassis-relative. Never teleport an individual wheel to
-    // a world-space surface height: road shoulders and terrain can differ by 0.7 m.
-    // The body follows the average contact plane; each wheel moves only within its
-    // designed compression/droop range and remains attached to the chassis.
-    // Solve each suspension mount in chassis-local coordinates. This accounts for
-    // the current pitch/roll rotation as well as the terrain height at that wheel;
-    // simply adding a fraction of the height difference caused visible wheel gaps
-    // when one side was on asphalt and the other side was on dirt.
-    const suspensionRotation=mat4Multiply(mat4RotateZ(this.roll),mat4RotateX(this.pitch));
-    const yFromLocalX=suspensionRotation[1],yFromLocalY=suspensionRotation[5],yFromLocalZ=suspensionRotation[9];
-    const tireRadius=this.visual?.wheelRadius||.405,radialSupport=Math.hypot(yFromLocalY,yFromLocalZ);
-    const wheelMounts=[{x:-.94,z:1.43},{x:.94,z:1.43},{x:-.94,z:-1.43},{x:.94,z:-1.43}];
-    this.wheelCompression=wheelMounts.map((mount,index)=>{
-      const requiredLocalCenter=(wheelPoints[index]+tireRadius*radialSupport-this.y-yFromLocalX*mount.x-yFromLocalZ*mount.z)/Math.max(.90,yFromLocalY);
-      return clamp(requiredLocalCenter-(tireRadius+.015),-.18,.18);
-    });
+    // Each wheel now contributes its own spring/damper load and angular moment.
+    // The chassis solver then resolves any remaining overlap with the actual
+    // visible road/terrain heightfield instead of allowing the body to sink.
+    stepFourWheelSuspension(this,world,dt,this.suspensionSetup);
+    resolveChassisTerrainContacts(this,world,dt,this._chassisGroundPoints);
+    refreshWheelSuspensionVisuals(this,world,this.suspensionSetup);
     this.bounce=clamp(Math.abs(this.verticalVelocity)*.018,0,.16);
     this.wheelSpin+=fwd/(this.visual?.wheelRadius||.405)*dt;
     const gearSpeed=Math.abs(fwd*3.6);
