@@ -32,7 +32,11 @@ assert.ok(rendererSource.includes("new URLSearchParams(globalThis.location?.sear
 const car=await read(new URL('../../../src/vehicles/car.js',import.meta.url),'utf8');
 assert.ok(car.includes('surfaceHeightAt?.(wx,wz,this.yaw)'),'suspension wheels must sample the visible road or terrain surface');
 assert.ok(car.includes('this.wheelSurfaceHeights=wheelPoints.slice()')&&car.includes('suspensionRotation[1]')&&car.includes('requiredLocalCenter')&&car.includes('wheelRadius||.405'),'wheels must stay attached to the chassis with pitch/roll-aware suspension travel');
-assert.ok(car.includes('const wheelBaseHalf=1.43,trackHalf=.94'),'suspension samples must match the rendered wheelbase and track width');
+const slopePhysics=await read(new URL('../../../src/vehicles/slope-physics.js',import.meta.url),'utf8');
+assert.ok(car.includes('const wheelBaseHalf=VEHICLE_CONTACT_HALF_LENGTH,trackHalf=VEHICLE_CONTACT_HALF_WIDTH,')
+  &&slopePhysics.includes('VEHICLE_CONTACT_HALF_LENGTH = 1.43')
+  &&slopePhysics.includes('VEHICLE_CONTACT_HALF_WIDTH = 0.94'),
+  'suspension and slope physics must share the rendered wheelbase and track width');
 assert.ok(car.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed collision movement must be substepped');
 const main=await read(new URL('../../../src/app/main.js',import.meta.url),'utf8');
 const uploadBudget=await read(new URL('../../../src/world/upload-budget.js',import.meta.url),'utf8');
