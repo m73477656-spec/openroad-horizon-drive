@@ -202,7 +202,7 @@ function frameLoop(now){
  if(input.consume('freeLook')){if(freeLookActive)exitFreeLook();else if(started&&!paused&&!ui.garageOpen)requestCameraMouse();}
  if(input.consume('pause'))togglePause();
  if(input.consume('camera'))swapCamera();
- if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.collisionYawRate=0;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
+ if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.collisionYawRate=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.pitch=car.roll=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
  if(input.consume('weather'))setWeather();
  input.decayMouseSteer(dt);const controls=input.read({includeMouse:!freeLookActive});
  // Free-look is a stable toggle: do not silently leave it after an idle timeout.
