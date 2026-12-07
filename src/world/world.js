@@ -2079,7 +2079,7 @@ export class World {
     return height;
   }
   _terrainMeshHeightAt(x,z){
-    return this._terrainMeshHeightAt(x,z);
+    return terrainMeshHeightAt(x,z,(sx,sz)=>this._terrainGridVertexHeight(sx,sz));
   }
   roadDistance(x, z) { return distanceToRoad(x, z, this.mapSeed); }
   roadSpacing(){return roadGridSpacing(this.mapSeed);}
@@ -2143,7 +2143,7 @@ export class World {
   }
   roadHeightAt(x,z,roadInfo=null){
     const info=roadInfo||this.roadInfoAt(x,z);
-    if(!info||info.distance>info.halfWidth)return this.heightAt(x,z);
+    if(!info||info.distance>info.halfWidth)return this._terrainMeshHeightAt(x,z);
     const surface=info.distance<=info.asphaltHalfWidth?'asphalt':'shoulder';
     // The road mesh is terrain-conforming across its complete width; collision,
     // suspension and spawn heights therefore use the terrain sample at this point.
@@ -2155,7 +2155,7 @@ export class World {
     // Off-road contact follows the same globally aligned triangles as addTerrain.
     // This prevents tyre physics from sampling a smoothed analytic height that
     // differs from the actual rendered terrain mesh.
-    return terrainMeshHeightAt(x,z,(sx,sz)=>this._terrainGridVertexHeight(sx,sz));
+    return this._terrainMeshHeightAt(x,z);
   }
   resolveVehicleCollision(x, z, vx, vz, carRadius = 2.15) {
     let px = x, pz = z, outVx = vx, outVz = vz, hit = false, impact = 0, hitType = '';
