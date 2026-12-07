@@ -1,6 +1,6 @@
 const GRAVITY = 9.81;
 const WHEELBASE_HALF = 1.43;
-const TRACK_HALF = 0.94;
+const TRACK_HALF = 0.86;
 const BODY_MOUNT_Y = 0.62;
 const REST_WHEEL_CENTER_Y = 0.375;
 const MAX_BUMP_TRAVEL = 0.18;
