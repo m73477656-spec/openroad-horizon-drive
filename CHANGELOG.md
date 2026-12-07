@@ -1,3 +1,9 @@
+## v0.16.2 — no-drift handling and hard uphill ceiling
+- Removed drift score accumulation, drift timer and the drift HUD indicator. The handbrake no longer reduces rear tyre grip or injects sideways velocity; it now behaves as a stable brake.
+- Increased grounded lateral-velocity scrub so the car settles into its direction of travel more quickly.
+- Enforced the drivetrain-specific maximum climb angle as a hard boundary: drive torque is disabled above the limit, and uphill momentum is capped at zero. A vehicle may roll back under gravity.
+- Added regression checks for the hard RWD/AWD climb thresholds, momentum bypass, drift-state removal, and handbrake braking.
+
 # CHANGELOG
 
 ## v0.16.1 — throttle/cornering grip allocation hotfix
