@@ -67,11 +67,14 @@ const bumpWorld = heightWorld((x, z) => {
   return dx * dx + dz * dz < 0.48 * 0.48 ? 0.24 : 0;
 });
 const bumpCar = makeCar();
+stepFourWheelSuspension(bumpCar, bumpWorld, 1 / 60, bumpCar.suspensionSetup);
+const firstBumpCompression = bumpCar.wheelCompression.slice();
+assert.ok(firstBumpCompression[1] > firstBumpCompression[0] + 0.05,
+  'the right-rear wheel must initially compress when it meets a one-wheel bump');
+resolveChassisTerrainContacts(bumpCar, bumpWorld, 1 / 60, bumpCar._chassisGroundPoints);
 advanceSuspension(bumpCar, bumpWorld, 90);
 assert.ok(bumpCar.roll > 0.005,
   'a raised right-rear wheel must produce a positive body roll response');
-assert.ok(bumpCar.wheelCompression[1] > bumpCar.wheelCompression[0],
-  'the right-rear suspension must compress more than the left-rear suspension on a one-wheel bump');
 
 const oneWheelDropWorld = heightWorld((_x, z) => (x => {
   const dx = x + 0.94, dz = z - 1.43;
