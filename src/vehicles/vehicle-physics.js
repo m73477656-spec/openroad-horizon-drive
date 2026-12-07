@@ -136,7 +136,7 @@ function getTuning(spec = {}) {
   const electric = /electric|электр/i.test(String(spec.design || '') + ' ' + String(spec.type || ''));
   const redlineRPM = electric ? 13_500 : 7_200;
   const peakRPM = electric ? 8_500 : 5_850;
-  const peakTorque = powerW / (peakRPM * Math.PI * 2 / 60) * 1.10;
+  const peakTorque = powerW / (peakRPM * Math.PI * 2 / 60) * 1.12;
   const wheelRadius = clamp(finite(spec.wheelRadius, 0.36), 0.30, 0.42);
   const topSpeed = clamp(finite(spec.topSpeed, 280) / 3.6, 40, 125);
   const finalDrive = (redlineRPM * Math.PI * 2 / 60)
@@ -237,10 +237,10 @@ function chooseGear(car, tuning, speed, engineRPM, reverse, step) {
   if (car._shiftTimer <= 0) {
     if (engineRPM > tuning.redlineRPM * 0.94 && car.gear < GEAR_RATIOS.length && speed > 5) {
       car.gear++;
-      car._shiftTimer = 0.20;
+      car._shiftTimer = 0.14;
     } else if (engineRPM < tuning.peakRPM * 0.46 && car.gear > 1 && speed < 52) {
       car.gear--;
-      car._shiftTimer = 0.16;
+      car._shiftTimer = 0.12;
     }
   }
   return GEAR_RATIOS[car.gear - 1];
@@ -341,7 +341,7 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     const engineTorque = engineTorqueAtRPM(tuning, car.engineRPM)
       * (boost ? 1 + 0.18 * clamp(finite(car.spec?.boost, 1), 0.7, 1.3) : 1)
       * engineInput;
-    const shiftFactor = car._shiftTimer > 0 ? 0.30 : 1;
+    const shiftFactor = car._shiftTimer > 0 ? 0.62 : 1;
     const totalDriveTorque = engineTorque * ratio * tuning.finalDrive * 0.90 * shiftFactor;
     const brakeBiasFront = 0.62;
     const averageLongitudinalAcceleration = finite(car.longitudinalG) * GRAVITY;
