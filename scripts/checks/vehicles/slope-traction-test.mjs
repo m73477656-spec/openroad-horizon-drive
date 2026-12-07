@@ -6,7 +6,11 @@ import { CARS } from '../../../src/vehicles/cars.js';
 
 const flatWorld = {
   heightAt: () => 12,
-  surfaceHeightAt: () => 12
+  surfaceHeightAt: () => 12,
+  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1, rolling: 0.08, speed: 1 }),
+  surfaceAt: () => 'asphalt',
+  environment: () => ({ grip: 1 }),
+  resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
 };
 const flat = sampleVehicleSlope(flatWorld, 0, 0, 0);
 assert.ok(Math.abs(flat.grade) < 1e-12, 'flat ground must have zero grade');
