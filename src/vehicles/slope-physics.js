@@ -26,9 +26,9 @@ export function vehicleSteeringAngle(input, speed, grip, normalAcceleration = GR
   const speedSquared = Math.max(4, velocity * velocity);
   // About 4.3 degrees of tyre slip authority is retained at high speed. This
   // is steering demand, not extra grip: progressive tyre forces cap the result.
-  const tyreSlipAllowance = 0.075 * clamp(mu / 1.0, 0.65, 1.15);
-  const geometricAngle = Math.atan(base * lateralLimit * 0.92 / speedSquared);
-  const maximumWheelAngle = clamp(tyreSlipAllowance + geometricAngle, 0.075, 0.60);
+  const tyreSlipAllowance = 0.10 * clamp(mu / 1.0, 0.70, 1.20);
+  const geometricAngle = Math.atan(base * lateralLimit * 1.05 / speedSquared);
+  const maximumWheelAngle = clamp(tyreSlipAllowance + geometricAngle, 0.10, 0.68);
   return steer * maximumWheelAngle;
 }
 
@@ -37,7 +37,7 @@ export function vehicleCorneringStiffness(spec = {}, speedFactor = 1) {
   const mass = Number.isFinite(spec?.mass) ? Math.max(500, spec.mass) : 1500;
   const handling = Number.isFinite(spec?.handling) ? clamp(spec.handling / 8.5, 0.9, 1.18) : 1;
   const speed = Number.isFinite(speedFactor) ? clamp(speedFactor, 0, 1) : 0;
-  return mass * 110 * handling * speed;
+  return mass * 122 * handling * speed;
 }
 
 /** Progressive tyre saturation keeps breakaway smooth instead of hard-clipping
@@ -92,6 +92,20 @@ export function vehicleUphillEnvelope(spec, uphillAngle) {
     maxUphillSpeed,
     excessAngle: excess
   };
+}
+
+/** Keep gravity-driven speed under control on steep descents.
+ * Below 20 degrees the normal vehicle speed envelope is unchanged; the
+ * limit then fades smoothly toward a controllable crawl on very steep faces. */
+export function vehicleDownhillSpeedLimit(spec = {}, slopeAngle = 0) {
+  const angle = Number.isFinite(slopeAngle) ? Math.max(0, slopeAngle) : 0;
+  const fadeStart = 20 * DEG;
+  const fullControl = 48 * DEG;
+  if (angle <= fadeStart) return Infinity;
+  const t = clamp((angle - fadeStart) / (fullControl - fadeStart), 0, 1);
+  const smooth = t * t * (3 - 2 * t);
+  const handling = Number.isFinite(spec?.handling) ? clamp(spec.handling / 8.5, 0.94, 1.04) : 1;
+  return (18 - 8.5 * smooth) * handling;
 }
 
 function sampleHeight(world, x, z, yaw) {

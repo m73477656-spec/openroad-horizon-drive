@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, vehicleDownhillSpeedLimit, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
 import { terrainMeshHeightAt, World } from '../../../src/world/world.js';
 import { Car } from '../../../src/vehicles/car.js';
 import { CARS } from '../../../src/vehicles/cars.js';
@@ -114,6 +114,12 @@ assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.86, 'slope contact width must match t
 const lowSpeedSteering = vehicleSteeringAngle(1, 8, 1.08, 9.81);
 const highwaySteering = vehicleSteeringAngle(1, 30, 1.08, 9.81);
 const motorwaySteering = vehicleSteeringAngle(1, 50, 1.08, 9.81);
+assert.ok(vehicleSteeringAngle(1, 35, 1.08, 9.81) > 0.10,
+  'full steering input must retain a stronger, usable road-wheel angle at highway speed');
+assert.equal(vehicleDownhillSpeedLimit({}, 15 * Math.PI / 180), Infinity,
+  'normal road grades must not receive the steep-descent speed governor');
+assert.ok(vehicleDownhillSpeedLimit({}, 45 * Math.PI / 180) < 11,
+  'steep downhill faces must have a finite, controlled descent speed');
 assert.ok(lowSpeedSteering > highwaySteering * 3,
   'steering lock must reduce with speed without collapsing to a near-zero angle');
 assert.ok(highwaySteering > 0.09 && motorwaySteering > 0.075 && highwaySteering > motorwaySteering,
@@ -187,6 +193,18 @@ for (let frame = 0; frame < 120; frame++) {
 }
 assert.ok(mildCar.forwardSpeed > 3, 'a drivable road grade must remain climbable');
 assert.ok(mildCar.slopeAngle > 0, 'mild incline must be exposed to vehicle telemetry');
+
+const controlledDownhillAngle = 42 * Math.PI / 180;
+const controlledDownhillWorld = makePhysicsWorld(-Math.tan(controlledDownhillAngle));
+const controlledDownhillCar = new Car(vehicleSpec, null, 0, 0);
+for (let frame = 0; frame < 480; frame++) {
+  controlledDownhillCar.update(1 / 60,
+    { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false },
+    controlledDownhillWorld);
+}
+const controlledDownhillLimit = vehicleDownhillSpeedLimit(vehicleSpec, controlledDownhillAngle);
+assert.ok(controlledDownhillCar.forwardSpeed <= controlledDownhillLimit + 1.0,
+  `a steep descent must not build runaway speed (v=${controlledDownhillCar.forwardSpeed.toFixed(2)} m/s, limit=${controlledDownhillLimit.toFixed(2)} m/s)`);
 
 // A single driven axle cannot use the full four-tyre normal-force budget.
 // AWD retains a measurable climbing advantage without climbing excessive faces.

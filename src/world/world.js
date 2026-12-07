@@ -69,8 +69,8 @@ export function isDryFootprintAt(x,z,radius,mapSeed=0,heightAt=terrainHeight,bas
 // avoids both terrain cutting through walls and houses being lifted by a high point
 // that is outside their footprint.
 export const MAX_BUILDING_SITE_RELIEF=2.6;
-const STATIC_COLLISION_RESTITUTION = 0.035;
-const STATIC_COLLISION_FRICTION = 0.90;
+const STATIC_COLLISION_RESTITUTION = 0.015;
+const STATIC_COLLISION_FRICTION = 1.15;
 const TERRAIN_GRID_STEP=CHUNK_SIZE/SEGMENTS;
 const BUILDING_FOUNDATION_LIFT=.18;
 export function terrainMeshHeightAt(x,z,heightAt=terrainHeight){

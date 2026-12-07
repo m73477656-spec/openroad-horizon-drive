@@ -1,6 +1,6 @@
 {
   "name": "openroad-horizon-drive",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "private": true,
   "description": "Procedural open-world driving game with slope-aware vehicle physics, expanded world systems and categorized regression tests",
   "type": "module",

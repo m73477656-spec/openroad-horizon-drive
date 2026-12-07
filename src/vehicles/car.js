@@ -1,7 +1,7 @@
 import { MeshBuilder } from '../rendering/mesh.js';
 import { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } from '../core/math.js';
 import { modelMatrix } from '../rendering/renderer.js';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce } from './slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope, vehicleDownhillSpeedLimit, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce } from './slope-physics.js';
 import { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
 import { buildVehicleDetailMesh } from './vehicle-geometry.js';
 
@@ -474,9 +474,9 @@ export class Car {
     // slip angle. Their force difference produces yaw acceleration, while the
     // body keeps its angular momentum instead of being assigned a turn rate
     // directly from the steering wheel.
-    this.steer=damp(this.steer,steer,10,dt);
+    this.steer=damp(this.steer,steer,16,dt);
     const wheelBase=2.72,frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
-    const tyreSpeed=Math.abs(fwd),speedFactor=clamp(tyreSpeed/2.5,0,1);
+    const tyreSpeed=Math.abs(fwd),speedFactor=clamp(tyreSpeed/1.8,0,1);
     const steeringAngle=vehicleSteeringAngle(this.steer,tyreSpeed,grip,slope.normalAcceleration,wheelBase);
     this.steeringAngle=steeringAngle;
     const travelSign=fwd<-.2?-1:1;
@@ -487,14 +487,26 @@ export class Car {
     const rearSlip=Math.atan2(side-rearArm*yawVelocity,speedForSlip);
     const corneringStiffness=vehicleCorneringStiffness(this.spec,speedFactor);
     const rearGripScale=handbrake?.34:1;
-    const frontForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.frontShare*groundedFraction;
-    const rearForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction*rearGripScale;
+    const corneringGrip=Math.min(1.34,grip*1.12);
+    const frontForceLimit=this.spec.mass*slope.normalAcceleration*corneringGrip*axleLoads.frontShare*groundedFraction;
+    const rearForceLimit=this.spec.mass*slope.normalAcceleration*corneringGrip*axleLoads.rearShare*groundedFraction*rearGripScale;
     const frontLateralForce=progressiveTireLateralForce(frontSlip,corneringStiffness*axleLoads.frontShare,frontForceLimit,travelSign);
     const rearLateralForce=progressiveTireLateralForce(rearSlip,corneringStiffness*axleLoads.rearShare,rearForceLimit*rearGripScale,travelSign);
     this.frontSlipAngle=frontSlip;this.rearSlipAngle=rearSlip;
     this.frontLateralForce=frontLateralForce;this.rearLateralForce=rearLateralForce;
     side+=(frontLateralForce+rearLateralForce)/this.spec.mass*dt;
     side+=slope.lateralGravityAcceleration*groundedFraction*dt;
+    // Hill-descent control prevents gravity from building runaway speed on
+    // steep faces. The correction follows the full downhill vector, including
+    // cross-slope travel, and is inactive while the tyres are airborne.
+    const downhillSpeed=-(fwd*uphillForward+side*uphillSide);
+    const downhillLimit=vehicleDownhillSpeedLimit(this.spec,slope.totalAngle);
+    if(groundedFraction>0&&Number.isFinite(downhillLimit)&&downhillSpeed>downhillLimit){
+      const hillBrakeAcceleration=clamp(Math.max(tireTraction*1.05,tangentGravity*1.25),3.5,12);
+      const scrub=Math.min(downhillSpeed-downhillLimit,hillBrakeAcceleration*dt);
+      fwd+=uphillForward*scrub;
+      side+=uphillSide*scrub;
+    }
     if(handbrake&&tyreSpeed>7){side+=this.steer*tyreSpeed*.075*dt;fwd*=1-.045*dt;}
 
     const yawInertia=Math.max(1000,this.spec.mass*(this.suspensionSetup.length**2+this.suspensionSetup.width**2)/12);

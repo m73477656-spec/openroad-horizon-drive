@@ -3,8 +3,8 @@ import { vehicleCollisionDimensions } from './car.js';
 const EPSILON = 1e-7;
 const POSITION_SLOP = 0.025;
 const POSITION_CORRECTION = 0.82;
-const RESTITUTION = 0.035;
-const FRICTION = 1.25;
+const RESTITUTION = 0.01;
+const FRICTION = 1.50;
 const MAX_SWEEP_STEPS = 12;
 
 function forward(yaw) { return [Math.sin(yaw), -Math.cos(yaw)]; }
@@ -91,7 +91,8 @@ function applyContact(a,b,sa,sb,contact,dtRemaining) {
   const inertiaB=Math.max(1,(b.spec?.mass||1500)*(contact.shapeB.halfLength**2+contact.shapeB.halfWidth**2)/3);
   const invIA=1/inertiaA,invIB=1/inertiaB;
 
-  const relativeBefore=[(b.vx||0)-(a.vx||0),(b.vz||0)-(a.vz||0)];
+  const velocityBeforeA=pointVelocity(a,rA),velocityBeforeB=pointVelocity(b,rB);
+  const relativeBefore=[velocityBeforeB[0]-velocityBeforeA[0],velocityBeforeB[1]-velocityBeforeA[1]];
   const normalSpeed=dot(relativeBefore,n);
   let normalImpulse=0;
   if(normalSpeed<0){
