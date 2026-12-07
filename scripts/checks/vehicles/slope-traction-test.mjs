@@ -103,7 +103,7 @@ assert.ok(launchCar.gear >= 1 && launchCar.rpm > 0,
 const electricCar = carOnFlat(electric);
 advance(electricCar, flatWorld(), { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }, 120);
 assert.ok(electricCar.forwardSpeed > 7,
-  'single-speed electric cars must produce torque from zero engine RPM');
+  `single-speed electric cars must produce torque from zero engine RPM (speed=${electricCar.forwardSpeed.toFixed(2)} m/s, rpm=${electricCar.engineRPM.toFixed(0)}, gear=${electricCar.gear})`);
 
 function roadSpeedCorner(direction) {
   const car = carOnFlat(rwd);

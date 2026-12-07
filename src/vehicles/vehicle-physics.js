@@ -151,7 +151,7 @@ function getTuning(spec = {}) {
     peakTorque,
     idleRPM: electric ? 0 : 850,
     electric,
-    finalDrive: clamp(finalDrive, 2.2, 5.6),
+    finalDrive: clamp(finalDrive, 2.2, electric ? 8.5 : 5.6),
     downforceArea,
     cdArea,
     wheelRadius,
