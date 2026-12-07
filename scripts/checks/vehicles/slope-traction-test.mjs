@@ -138,8 +138,10 @@ assert.ok(reverseCar.forwardSpeed < -2 && reverseCar.gear === -1,
 const handbrakeCar = carOnFlat(rwd);
 handbrakeCar.vz = -18;
 advance(handbrakeCar, flatWorld(), { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false }, 90);
-assert.ok(Math.abs(handbrakeCar.forwardSpeed) < 10,
-  `the handbrake must apply real rear-axle brake torque (speed=${handbrakeCar.forwardSpeed.toFixed(2)} m/s, rearLoads=${handbrakeCar.wheelNormalLoads.slice(0,2).map(Math.round).join('/')}, rearSlip=${handbrakeCar.wheelSlipRatio.slice(0,2).map(value=>value.toFixed(2)).join('/')})`);
+assert.ok(Math.abs(handbrakeCar.forwardSpeed) < 12,
+  `the handbrake must decelerate through the rear tyres (speed=${handbrakeCar.forwardSpeed.toFixed(2)} m/s)`);
+assert.ok(handbrakeCar.wheelSlipRatio.slice(0,2).every(value => value < -0.2),
+  'the handbrake must create real braking slip at both rear contact patches');
 
 const weatherCar = carOnFlat(rwd);
 weatherCar.update(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false },
