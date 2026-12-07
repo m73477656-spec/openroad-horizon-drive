@@ -96,23 +96,19 @@ export function createChassisGroundProbePoints(setup = {}) {
   return points;
 }
 
-export function stepFourWheelSuspension(car, world, dt, setup = {}) {
-  const step = Math.max(0.001, Math.min(0.04, finite(dt, 1 / 60)));
-  const mass = Math.max(500, finite(car?.spec?.mass, 1500));
+function sampleWheelContactFrame(car, world, setup = {}) {
   const radius = Math.max(0.30, finite(setup.wheelRadius, 0.405));
-  const inertia = suspensionInertia(mass, setup);
   const yaw = finite(car?.yaw), pitch = finite(car?.pitch), roll = finite(car?.roll);
   const upY = Math.max(0.32, Math.cos(pitch) * Math.cos(roll));
-  const groundHeights = [];
-  const wheelOffsets = [];
-
-  for (const mount of VEHICLE_WHEEL_MOUNTS) {
-    // Sample at the wheel-centre plane in the fully rotated chassis frame.
-    // The local Y offset matters on pitched/rolled vehicles because it shifts
-    // the tyre contact query horizontally as well as vertically.
-    const offset = rotateVehicleVector(mount.x, REST_WHEEL_CENTER_Y, mount.z, yaw, pitch, roll);
+  const wheelY = radius + 0.015;
+  const previous = Array.isArray(car?._suspensionCompression) ? car._suspensionCompression : car?.wheelCompression || [0,0,0,0];
+  const wheelOffsets = [], groundHeights = [];
+  for (let index = 0; index < VEHICLE_WHEEL_MOUNTS.length; index++) {
+    const mount = VEHICLE_WHEEL_MOUNTS[index];
+    const compression = Math.max(-MAX_DROOP_TRAVEL, Math.min(MAX_BUMP_TRAVEL, finite(previous[index])));
+    const offset = rotateVehicleVector(mount.x, wheelY + compression, mount.z, yaw, pitch, roll);
     wheelOffsets.push(offset);
-    groundHeights.push(sampleSurfaceHeight(world, car.x + offset[0], car.z + offset[2], yaw));
+    groundHeights.push(sampleSurfaceHeight(world, finite(car?.x) + offset[0], finite(car?.z) + offset[2], yaw));
   }
 
   const rear = (groundHeights[0] + groundHeights[1]) * 0.5;
@@ -134,7 +130,53 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   const longitudinalGrade = (front - rear) / Math.max(0.5, longitudinalSpan);
   const lateralGrade = (right - left) / Math.max(0.5, lateralSpan);
   const normalY = 1 / Math.sqrt(1 + longitudinalGrade * longitudinalGrade + lateralGrade * lateralGrade);
+  const localVerticalY = rotateVehicleVector(0, 1, 0, yaw, pitch, roll)[1];
+  const localVerticalZ = rotateVehicleVector(0, 0, 1, yaw, pitch, roll)[1];
+  const radialSupport = Math.max(0.2, Math.hypot(localVerticalY, localVerticalZ));
+  return { radius, yaw, pitch, roll, upY, normalY, radialSupport, groundHeights, wheelOffsets, longitudinalGrade, lateralGrade };
+}
 
+/** Refresh visual wheel travel after chassis ground correction, without applying another force step. */
+export function refreshWheelSuspensionVisuals(car, world, setup = {}) {
+  const frame = sampleWheelContactFrame(car, world, setup);
+  const { radius, yaw, pitch, roll, upY, normalY, radialSupport, groundHeights } = frame;
+  const compression = [];
+  let groundedWheels = 0;
+  for (let index = 0; index < VEHICLE_WHEEL_MOUNTS.length; index++) {
+    const mount = VEHICLE_WHEEL_MOUNTS[index];
+    const mountOffset = rotateVehicleVector(mount.x, BODY_MOUNT_Y, mount.z, yaw, pitch, roll);
+    const mountWorldY = finite(car?.y) + mountOffset[1];
+    const wheelCenterWorldY = groundHeights[index] + radius * radialSupport;
+    const requiredLocalCenter = BODY_MOUNT_Y + (wheelCenterWorldY - mountWorldY) / upY;
+    const rawCompression = requiredLocalCenter - (radius + 0.015);
+    if (rawCompression >= -MAX_DROOP_TRAVEL) groundedWheels++;
+    compression.push(Math.max(-MAX_DROOP_TRAVEL, Math.min(MAX_BUMP_TRAVEL, rawCompression)));
+  }
+  car.wheelCompression = compression;
+  car._suspensionCompression = compression.slice();
+  car.wheelSurfaceHeights = groundHeights.slice();
+  car._suspensionInitialized = true;
+  car.suspensionTelemetry = {
+    ...(car.suspensionTelemetry || {}),
+    groundedWheels,
+    normalY,
+    wheelSupportY: radialSupport,
+    longitudinalGrade: frame.longitudinalGrade,
+    lateralGrade: frame.lateralGrade,
+    averageCompression: compression.reduce((sum, value) => sum + value, 0) * 0.25
+  };
+  return car.suspensionTelemetry;
+}
+
+export function stepFourWheelSuspension(car, world, dt, setup = {}) {
+  const step = Math.max(0.001, Math.min(0.04, finite(dt, 1 / 60)));
+  const mass = Math.max(500, finite(car?.spec?.mass, 1500));
+  const frame = sampleWheelContactFrame(car, world, setup);
+  const {
+    yaw, pitch, roll, upY, normalY, radialSupport,
+    groundHeights, wheelOffsets, longitudinalGrade, lateralGrade
+  } = frame;
+  const inertia = suspensionInertia(mass, setup);
   let totalVerticalForce = 0, pitchTorque = 0, rollTorque = 0, groundedWheels = 0;
   const compression = new Array(4);
   const compressionRate = new Array(4);
@@ -145,9 +187,9 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
     const mount = VEHICLE_WHEEL_MOUNTS[index];
     const offset = rotateVehicleVector(mount.x, BODY_MOUNT_Y, mount.z, yaw, pitch, roll);
     const mountWorldY = finite(car.y) + offset[1];
-    const wheelCenterWorldY = groundHeights[index] + radius * normalY;
+    const wheelCenterWorldY = groundHeights[index] + frame.radius * radialSupport;
     const requiredLocalCenter = BODY_MOUNT_Y + (wheelCenterWorldY - mountWorldY) / upY;
-    const rawCompression = requiredLocalCenter - REST_WHEEL_CENTER_Y;
+    const rawCompression = requiredLocalCenter - (frame.radius + 0.015);
     const wheelCompression = Math.max(-MAX_DROOP_TRAVEL, Math.min(MAX_BUMP_TRAVEL, rawCompression));
     const rate = initialized ? (wheelCompression - finite(previous[index], wheelCompression)) / step : 0;
     compression[index] = wheelCompression;
@@ -190,6 +232,7 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   car.suspensionTelemetry = {
     groundedWheels,
     normalY,
+    wheelSupportY: radialSupport,
     longitudinalGrade,
     lateralGrade,
     averageCompression: compression.reduce((sum, value) => sum + value, 0) * 0.25
