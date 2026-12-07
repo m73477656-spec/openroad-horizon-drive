@@ -44,7 +44,7 @@ const flatWorld = heightWorld(() => 12);
 const flatCar = makeCar({ y: 11.985 });
 advanceSuspension(flatCar, flatWorld);
 assert.ok(Math.abs(flatCar.y - 11.985) < 0.035,
-  'four balanced springs must hold the chassis at its static ride height on flat ground');
+  `four balanced springs must hold the chassis at its static ride height on flat ground (y=${flatCar.y.toFixed(5)}, verticalVelocity=${flatCar.verticalVelocity.toFixed(5)}, compression=${flatCar.wheelCompression.map(value=>value.toFixed(3)).join('/')}, telemetry=${JSON.stringify(flatCar.suspensionTelemetry)}, contact=${JSON.stringify(flatCar.chassisContactStats)})`);
 assert.ok(Math.abs(flatCar.pitch) < 0.015 && Math.abs(flatCar.roll) < 0.015,
   'flat ground must not introduce chassis pitch or roll');
 assert.equal(flatCar.suspensionTelemetry.groundedWheels, 4,
