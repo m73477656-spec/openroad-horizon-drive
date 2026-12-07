@@ -2,13 +2,14 @@ const GRAVITY = 9.81;
 const WHEELBASE_HALF = 1.43;
 const TRACK_HALF = 0.94;
 const BODY_MOUNT_Y = 0.62;
-const REST_WHEEL_CENTER_Y = 0.42;
+const REST_WHEEL_CENTER_Y = 0.375;
 const MAX_BUMP_TRAVEL = 0.18;
 const MAX_DROOP_TRAVEL = 0.18;
 const SPRING_RATE = 30000;
 const BUMP_STOP_RATE = 105000;
 const DROOP_STOP_RATE = 52000;
-const DROOP_STOP_MAX_FACTOR = 1.6;
+const DROOP_STOP_MAX_FACTOR = 0.12;
+const AIR_VERTICAL_DRAG = 0.0038;
 const CONTACT_SKIN = 0.018;
 const WHEEL_CONTACT_SKIN = 0.002;
 
@@ -232,16 +233,21 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   car.wheelCompression = compression.slice();
   car.wheelSurfaceHeights = groundHeights.slice();
 
-  const verticalAcceleration = totalVerticalForce / mass - GRAVITY;
-  car.verticalVelocity = Math.max(-18, Math.min(18, finite(car.verticalVelocity) + verticalAcceleration * step));
+  const verticalSpeed = finite(car.verticalVelocity);
+  // There is no artificial low terminal-speed clamp or lift. Quadratic air drag
+  // gives a believable terminal fall speed while preserving full gravity.
+  const verticalAcceleration = totalVerticalForce / mass - GRAVITY
+    - AIR_VERTICAL_DRAG * verticalSpeed * Math.abs(verticalSpeed);
+  car.verticalVelocity = Math.max(-60, Math.min(35, verticalSpeed + verticalAcceleration * step));
   car.y = finite(car.y) + car.verticalVelocity * step;
 
   car.pitchVelocity = finite(car.pitchVelocity) + pitchTorque / inertia.pitch * step;
   car.rollVelocity = finite(car.rollVelocity) + rollTorque / inertia.roll * step;
-  // Springs and dampers supply the main response; mild chassis damping removes
-  // residual angular energy without forcing the body to a terrain-following pose.
-  car.pitchVelocity *= Math.exp(-3.2 * step);
-  car.rollVelocity *= Math.exp(-3.8 * step);
+  // Grounded suspension damps body oscillation. In free flight, angular momentum
+  // is retained and only weak aerodynamic damping acts on pitch and roll.
+  const contactRatio = groundedWheels / VEHICLE_WHEEL_MOUNTS.length;
+  car.pitchVelocity *= Math.exp(-(0.22 + 2.98 * contactRatio) * step);
+  car.rollVelocity *= Math.exp(-(0.22 + 3.58 * contactRatio) * step);
   car.pitch = Math.max(-1.12, Math.min(1.12, pitch + car.pitchVelocity * step));
   car.roll = Math.max(-0.96, Math.min(0.96, roll + car.rollVelocity * step));
   if (Math.abs(car.pitch) >= 1.12) car.pitchVelocity = 0;
@@ -385,5 +391,7 @@ export const VEHICLE_SUSPENSION_CONSTANTS = Object.freeze({
   maxDroopTravel: MAX_DROOP_TRAVEL,
   springRate: SPRING_RATE,
   droopStopRate: DROOP_STOP_RATE,
+  droopStopMaxFactor: DROOP_STOP_MAX_FACTOR,
+  airVerticalDrag: AIR_VERTICAL_DRAG,
   contactSkin: CONTACT_SKIN
 });
