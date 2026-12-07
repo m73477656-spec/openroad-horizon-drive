@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
 import { terrainMeshHeightAt, World } from '../../../src/world/world.js';
 import { Car } from '../../../src/vehicles/car.js';
 import { CARS } from '../../../src/vehicles/cars.js';
@@ -90,6 +90,26 @@ assert.equal(vehicleUphillEnvelope({drive:'AWD'},0).maxUphillSpeed,Infinity,
 assert.equal(availableLongitudinalTraction(uphill, -1), 0, 'negative grip must never create traction');
 assert.equal(VEHICLE_CONTACT_HALF_LENGTH, 1.43, 'slope contact length must match the suspension layout');
 assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.86, 'slope contact width must match the suspension layout');
+
+const lowSpeedSteering = vehicleSteeringAngle(1, 8, 1.08, 9.81);
+const highwaySteering = vehicleSteeringAngle(1, 30, 1.08, 9.81);
+const motorwaySteering = vehicleSteeringAngle(1, 50, 1.08, 9.81);
+assert.ok(lowSpeedSteering > highwaySteering * 8,
+  'steering lock must decrease with speed instead of demanding impossible lateral acceleration');
+assert.ok(highwaySteering > motorwaySteering && highwaySteering < 0.06,
+  'high-speed steering input must stay inside the tyre lateral-acceleration envelope');
+const lowHandlingStiffness = vehicleCorneringStiffness({ mass: 1500, handling: 7.5 }, 1);
+const highHandlingStiffness = vehicleCorneringStiffness({ mass: 1500, handling: 9.8 }, 1);
+assert.ok(highHandlingStiffness > lowHandlingStiffness,
+  'catalogue handling ratings must affect cornering response');
+const smallSlipForce = progressiveTireLateralForce(0.01, 123000, 7652, 1);
+const largeSlipForce = progressiveTireLateralForce(0.20, 123000, 7652, 1);
+assert.ok(Math.abs(smallSlipForce) > 1100 && Math.abs(smallSlipForce) < 1300,
+  'small slip angles must retain a responsive, near-linear tyre force');
+assert.ok(Math.abs(largeSlipForce) > Math.abs(smallSlipForce) && Math.abs(largeSlipForce) < 7652,
+  'tyre breakaway must saturate progressively without a hard force discontinuity');
+assert.ok(Math.abs(progressiveTireLateralForce(-0.20, 123000, 7652, 1) + largeSlipForce) < 1e-8,
+  'left and right tyre forces must remain symmetric');
 
 // Physics samples must interpolate the same two triangles that addTerrain emits.
 const terrainStep = 240 / 36, meshTerrain = (x, z) => x * z;
