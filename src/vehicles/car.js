@@ -50,7 +50,7 @@ export function vehicleCollisionDimensions(spec = {}) {
 }
 
 function wheelMesh(gl, spec, design) {
-  const b = new MeshBuilder(), radius = design === 'rally' ? .395 : .36, width = design === 'muscle' || design === 'drift' ? .30 : .26, segments = 24;
+  const b = new MeshBuilder(), radius = design === 'rally' ? .38 : .36, width = design === 'muscle' || design === 'drift' ? .28 : .24, segments = 24;
   const tire = [.025, .033, .041], sidewall = [.07, .08, .09], rim = spec.wheelColor ? hexColor(spec.wheelColor) : [.48, .54, .58];
   for (let i = 0; i < segments; i++) {
     const a = i / segments * Math.PI * 2, c = (i + 1) / segments * Math.PI * 2;
@@ -343,7 +343,7 @@ function makeInterior(gl,spec,design){
 export function buildCarVisual(gl, spec) {
   const design = carDesignFor(spec);
   const style=Math.abs(spec.interiorStyle??0)%6,shape=DESIGN_PROFILES[design]||DESIGN_PROFILES.coupe;
-  return { body: makeBody(gl, spec, design), details: buildVehicleDetailMesh(gl, spec, design, shape), wheels: wheelMesh(gl, spec, design), wheelRadius:design==='rally'?.395:.36, lights: makeLights(gl, spec, design), interior: makeInterior(gl,spec,design), design,
+  return { body: makeBody(gl, spec, design), details: buildVehicleDetailMesh(gl, spec, design, shape), wheels: wheelMesh(gl, spec, design), wheelRadius:design==='rally'?.38:.36, lights: makeLights(gl, spec, design), interior: makeInterior(gl,spec,design), design,
     cockpit:{eye:[-.30,1.10+(shape.roof-1.35)*.18+(style%3)*.018,.10],look:[0,-.17,-32],fov:Math.PI/2.55+(style===3?.025:0)}, hood:{forward:shape.length*.31,height:.02} };
 }
 
@@ -355,7 +355,7 @@ export class Car {
     this.driftPoints = 0; this.driftTimer = 0; this.bounce = 0; this.bounceVelocity = 0;
     this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
     this.pitch=0;this.roll=0;this.verticalVelocity=0;this.pitchVelocity=0;this.rollVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
-    this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.395:.36)};
+    this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.38:.36)};
     this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;
     this._chassisGroundPoints=createChassisGroundProbePoints(this.suspensionSetup);
     this.suspensionTelemetry={groundedWheels:4,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
@@ -535,7 +535,7 @@ export class Car {
     renderer.drawMesh(this.visual.details, base,{receiveShadow:false});
     renderer.drawMesh(this.visual.lights, base,{receiveShadow:false});
     for (const side of [-1, 1]) for (const axle of [-1, 1]) {
-      const x=side*.94,z=axle*1.43,steerAngle=axle<0?this.steer*.42:0;
+      const x=side*.86,z=axle*1.43,steerAngle=axle<0?this.steer*.42:0;
       const compressionIndex=(axle<0?2:0)+(side>0?1:0);
       const localWheelY=(this.visual.wheelRadius||.405)+.015+(this.wheelCompression?.[compressionIndex]||0);
       // Wheels are children of the same body transform (including pitch and roll).
