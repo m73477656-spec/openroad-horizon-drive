@@ -7,6 +7,8 @@ const MAX_BUMP_TRAVEL = 0.18;
 const MAX_DROOP_TRAVEL = 0.18;
 const SPRING_RATE = 30000;
 const BUMP_STOP_RATE = 105000;
+const DROOP_STOP_RATE = 52000;
+const DROOP_STOP_MAX_FACTOR = 1.6;
 const CONTACT_SKIN = 0.018;
 
 export const VEHICLE_WHEEL_MOUNTS = Object.freeze([
@@ -195,18 +197,33 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
     compression[index] = wheelCompression;
     compressionRate[index] = rate;
 
-    // A wheel beyond full droop is airborne and contributes no spring force.
-    if (rawCompression < -MAX_DROOP_TRAVEL) continue;
+    const normalLoad = mass * GRAVITY * 0.25 / Math.max(0.32, normalY);
+    if (rawCompression < -MAX_DROOP_TRAVEL) {
+      // The top-out stop keeps a fully extended wheel mechanically linked to
+      // the chassis. It creates a bounded downward pull on the body, but never
+      // grants tyre traction while the wheel itself is airborne.
+      const overDroop = -MAX_DROOP_TRAVEL - rawCompression;
+      const droopForce = Math.min(
+        normalLoad * DROOP_STOP_MAX_FACTOR,
+        overDroop * DROOP_STOP_RATE + Math.max(0, -rate) * 950
+      );
+      const verticalForce = -droopForce * normalY;
+      totalVerticalForce += verticalForce;
+      pitchTorque -= mount.z * verticalForce;
+      rollTorque += mount.x * verticalForce;
+      continue;
+    }
     groundedWheels++;
 
-    const normalLoad = mass * GRAVITY * 0.25 / Math.max(0.32, normalY);
     const springForce = normalLoad + wheelCompression * SPRING_RATE - rate * 4300;
     const bumpStopForce = Math.max(0, rawCompression - MAX_BUMP_TRAVEL) * BUMP_STOP_RATE;
     const forceAlongNormal = Math.max(0, Math.min(normalLoad * 4.5, springForce + bumpStopForce));
     const verticalForce = forceAlongNormal * normalY;
     totalVerticalForce += verticalForce;
-    pitchTorque -= wheelOffsets[index][2] * verticalForce;
-    rollTorque += wheelOffsets[index][0] * verticalForce;
+    // Pitch and roll are chassis-local rotations; use local wheelbase/track
+    // lever arms so turning the vehicle does not rotate suspension torque axes.
+    pitchTorque -= mount.z * verticalForce;
+    rollTorque += mount.x * verticalForce;
   }
 
   car._suspensionCompression = compression;
@@ -222,8 +239,8 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   car.rollVelocity = finite(car.rollVelocity) + rollTorque / inertia.roll * step;
   // Springs and dampers supply the main response; mild chassis damping removes
   // residual angular energy without forcing the body to a terrain-following pose.
-  car.pitchVelocity *= Math.exp(-1.15 * step);
-  car.rollVelocity *= Math.exp(-1.35 * step);
+  car.pitchVelocity *= Math.exp(-3.2 * step);
+  car.rollVelocity *= Math.exp(-3.8 * step);
   car.pitch = Math.max(-1.12, Math.min(1.12, pitch + car.pitchVelocity * step));
   car.roll = Math.max(-0.96, Math.min(0.96, roll + car.rollVelocity * step));
   if (Math.abs(car.pitch) >= 1.12) car.pitchVelocity = 0;
@@ -238,6 +255,24 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
     averageCompression: compression.reduce((sum, value) => sum + value, 0) * 0.25
   };
   return car.suspensionTelemetry;
+}
+
+function wheelGroundContactPoints(car) {
+  const radius = Math.max(0.30, finite(car?.suspensionSetup?.wheelRadius, 0.405));
+  const yaw = finite(car?.yaw), pitch = finite(car?.pitch), roll = finite(car?.roll);
+  const localVerticalY = rotateVehicleVector(0, 1, 0, yaw, pitch, roll)[1];
+  const localVerticalZ = rotateVehicleVector(0, 0, 1, yaw, pitch, roll)[1];
+  const radialSupport = Math.max(0.2, Math.hypot(localVerticalY, localVerticalZ));
+  const compression = Array.isArray(car?.wheelCompression) ? car.wheelCompression : [0,0,0,0];
+  return VEHICLE_WHEEL_MOUNTS.map((mount, index) => {
+    const wheelCenterY = radius + 0.015 + Math.max(-MAX_DROOP_TRAVEL, Math.min(MAX_BUMP_TRAVEL, finite(compression[index])));
+    // Find the lowest point on the tyre circle in the world vertical direction.
+    return {
+      x: mount.x,
+      y: wheelCenterY - radius * localVerticalY / radialSupport,
+      z: mount.z - radius * localVerticalZ / radialSupport
+    };
+  });
 }
 
 export function resolveChassisTerrainContacts(car, world, dt, probes = car?._chassisGroundPoints || []) {
@@ -258,9 +293,13 @@ export function resolveChassisTerrainContacts(car, world, dt, probes = car?._cha
   // Project the chassis out of the triangulated ground with a small number of
   // sequential rigid-body corrections. Each contact can translate, pitch and
   // roll the chassis according to its effective mass and lever arm.
+  let wheelContacts = 0;
   for (let iteration = 0; iteration < 3; iteration++) {
     let iterationContacts = 0;
-    for (const point of probes) {
+    const contactPoints = [...probes, ...wheelGroundContactPoints(car)];
+    for (let pointIndex = 0; pointIndex < contactPoints.length; pointIndex++) {
+      const point = contactPoints[pointIndex];
+      const isWheel = pointIndex >= probes.length;
       const transformed = transformVehiclePoint(car, point);
       const ground = sample(transformed.x, transformed.z, finite(car.yaw));
       if (!Number.isFinite(ground)) continue;
@@ -268,9 +307,11 @@ export function resolveChassisTerrainContacts(car, world, dt, probes = car?._cha
       if (penetration <= 0.002) continue;
       iterationContacts++;
       contacts++;
+      if (isWheel) wheelContacts++;
       if (iteration === 0) maxPenetration = Math.max(maxPenetration, penetration);
-      const leverX = transformed.offset[0], leverZ = transformed.offset[2];
-      const pitchJacobian = -leverZ, rollJacobian = leverX;
+      // The chassis angles are local X/Z rotations, so their contact Jacobians
+      // use the probe's local longitudinal/lateral offsets.
+      const pitchJacobian = -point.z, rollJacobian = point.x;
       const inverseEffectiveMass = invMass
         + pitchJacobian * pitchJacobian / inertia.pitch
         + rollJacobian * rollJacobian / inertia.roll;
@@ -306,7 +347,7 @@ export function resolveChassisTerrainContacts(car, world, dt, probes = car?._cha
   }
 
   // Measure the remaining overlap after the final correction pass.
-  for (const point of probes) {
+  for (const point of [...probes, ...wheelGroundContactPoints(car)]) {
     const transformed = transformVehiclePoint(car, point);
     const ground = sample(transformed.x, transformed.z, finite(car.yaw));
     if (Number.isFinite(ground)) {
@@ -315,6 +356,7 @@ export function resolveChassisTerrainContacts(car, world, dt, probes = car?._cha
   }
   car.chassisContactStats = {
     contacts,
+    wheelContacts,
     maxPenetration,
     residualPenetration: Math.max(0, residualPenetration)
   };
@@ -330,5 +372,6 @@ export const VEHICLE_SUSPENSION_CONSTANTS = Object.freeze({
   maxBumpTravel: MAX_BUMP_TRAVEL,
   maxDroopTravel: MAX_DROOP_TRAVEL,
   springRate: SPRING_RATE,
+  droopStopRate: DROOP_STOP_RATE,
   contactSkin: CONTACT_SKIN
 });
