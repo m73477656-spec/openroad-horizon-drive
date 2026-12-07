@@ -109,7 +109,9 @@ function applyContact(a,b,sa,sb,contact,dtRemaining) {
     const tangentSpeed=dot(relativeAfter,tangent);
     const tangentArmA=cross2(rA,tangent),tangentArmB=cross2(rB,tangent);
     const tangentMass=invSum+tangentArmA*tangentArmA*invIA+tangentArmB*tangentArmB*invIB;
-    const tangentImpulse=clamp(-tangentSpeed/tangentMass,-normalImpulse*FRICTION,normalImpulse*FRICTION);
+    const tangentialDamping=clamp(.18+(-normalSpeed)*.10,.18,.62);
+    const tangentImpulseLimit=Math.max(normalImpulse*FRICTION,tangentMass*Math.abs(tangentSpeed)*tangentialDamping);
+    const tangentImpulse=clamp(-tangentSpeed/tangentMass,-tangentImpulseLimit,tangentImpulseLimit);
     const tangentVector=[tangent[0]*tangentImpulse,tangent[1]*tangentImpulse];
     applyImpulse(a,rA,[-tangentVector[0],-tangentVector[1]],invA,invIA);
     applyImpulse(b,rB,tangentVector,invB,invIB);

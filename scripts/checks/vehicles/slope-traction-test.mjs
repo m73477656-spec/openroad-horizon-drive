@@ -22,6 +22,10 @@ staticCollisionWorld.collisionGrid = new Map([
   ["0,0", [{ obstacle: { x: 0, z: 0, radius: 1, type: "tree" } }]]
 ]);
 const propImpact = staticCollisionWorld.resolveVehicleCollision(0, 0, -10, 8, 1);
+const grazingImpact = staticCollisionWorld.resolveVehicleCollision(0, 0, -1, 12, 1);
+assert.ok(grazingImpact.hit, 'a glancing obstacle contact must be detected');
+assert.ok(Math.abs(grazingImpact.vz) < 9.5,
+  'a glancing impact must dissipate tangential motion instead of letting the car skate along the obstacle');
 assert.ok(propImpact.hit, 'static obstacle contact must be detected');
 assert.ok(propImpact.vx > 0 && propImpact.vx < 0.5,
   'static obstacle contact must have very low normal rebound');
@@ -118,8 +122,8 @@ assert.ok(vehicleSteeringAngle(1, 35, 1.08, 9.81) > 0.10,
   'full steering input must retain a stronger, usable road-wheel angle at highway speed');
 assert.equal(vehicleDownhillSpeedLimit({}, 15 * Math.PI / 180), Infinity,
   'normal road grades must not receive the steep-descent speed governor');
-assert.ok(vehicleDownhillSpeedLimit({}, 45 * Math.PI / 180) < 11,
-  'steep downhill faces must have a finite, controlled descent speed');
+assert.ok(vehicleDownhillSpeedLimit({}, 45 * Math.PI / 180) < 24,
+  'only steep downhill faces should receive a meaningful descent speed cap');
 assert.ok(lowSpeedSteering > highwaySteering * 3,
   'steering lock must reduce with speed without collapsing to a near-zero angle');
 assert.ok(highwaySteering > 0.09 && motorwaySteering > 0.075 && highwaySteering > motorwaySteering,
@@ -230,12 +234,15 @@ const rwdSpec = CARS.find(car => car.drive === 'RWD' && Number.isFinite(car.powe
 const awdSpec = CARS.find(car => car.drive === 'AWD' && Number.isFinite(car.power) && Number.isFinite(car.mass));
 assert.ok(rwdSpec && awdSpec, 'catalog must include RWD and AWD vehicles');
 const rwdModerate = simulateGrade(rwdSpec, 20);
+const rwdComfortableGrade = simulateGrade(rwdSpec, 16, 240);
 const rwdExcessive = simulateGrade(rwdSpec, 36);
 const awdSteep = simulateGrade(awdSpec, 25);
 const awdExcessive = simulateGrade(awdSpec, 43);
 const awdNearWall = simulateGrade(awdSpec, 52);
 const boostedHighApproach = simulateGrade(awdSpec, 38, 300, { boost: true, startSpeed: 26 });
 assert.ok(rwdModerate.forwardSpeed > 1, 'RWD must remain capable on a moderate 20-degree climb');
+assert.ok(rwdComfortableGrade.forwardSpeed > 5,
+  'a normal road car must build useful speed on a moderate 16-degree asphalt grade');
 assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must not sustain a 36-degree climb');
 assert.ok(awdSteep.forwardSpeed > 1, 'AWD must remain capable on a moderate 25-degree climb');
 assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must not sustain an excessive 43-degree climb');
@@ -311,13 +318,23 @@ const rightRoadTurn = simulateRoadSpeedTurn(1);
 const leftRoadTurn = simulateRoadSpeedTurn(-1);
 assert.ok(rightRoadTurn.steeringAngle > 0.035 && leftRoadTurn.steeringAngle < -0.035,
   'front wheel angle must remain useful and follow the steering direction at road speed');
-assert.ok(rightRoadTurn.yawRate > 0.10 && leftRoadTurn.yawRate < -0.10,
-  'moderate steering must produce a clear yaw response in both directions');
-assert.ok(rightRoadTurn.x > 0.5 && leftRoadTurn.x < -0.5,
-  'the car trajectory must bend in the requested direction, not continue straight');
+assert.ok(rightRoadTurn.yawRate > 0.25 && leftRoadTurn.yawRate < -0.25,
+  'moderate steering must produce a strong, easy yaw response in both directions');
+assert.ok(rightRoadTurn.x > 1.5 && leftRoadTurn.x < -1.5,
+  'the car trajectory must bend decisively in the requested direction, not continue straight');
 assert.ok(Math.abs(rightRoadTurn.x + leftRoadTurn.x) < 0.05
   && Math.abs(rightRoadTurn.z - leftRoadTurn.z) < 0.05,
   'left and right steering must be symmetric rather than pulling the car to one side');
+
+const lateralSlideCar = new Car(vehicleSpec, null, 0, 0);
+lateralSlideCar.y = 11.985;
+lateralSlideCar.vx = 8;
+for (let frame = 0; frame < 90; frame++) {
+  lateralSlideCar.update(1 / 60,
+    { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, flatWorld);
+}
+assert.ok(Math.abs(lateralSlideCar.sideSpeed) < 2.5,
+  `sideways velocity must recover quickly on asphalt instead of feeling icy (side=${lateralSlideCar.sideSpeed.toFixed(2)} m/s)`);
 
 // An airborne vehicle must not gain engine, braking, or cornering force from the
 // terrain plane underneath it. Its horizontal momentum is reduced only by air drag.

@@ -358,7 +358,7 @@ export class Car {
     this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.38:.36)};
     this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;
     this._chassisGroundPoints=createChassisGroundProbePoints(this.suspensionSetup);
-    this.suspensionTelemetry={groundedWheels:4,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
+    this.suspensionTelemetry={groundedWheels:0,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
     this.chassisContactStats={contacts:0,maxPenetration:0,residualPenetration:0};
     this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;this.effectiveGrip=0;this.steeringAngle=0;this.frontSlipAngle=0;this.rearSlipAngle=0;this.frontLateralForce=0;this.rearLateralForce=0;
     this._parkedWheelMatrices=new Array(4);this._parkedWheelMatrixKeys=new Array(4).fill('');
@@ -370,10 +370,6 @@ export class Car {
   }
   update(dt,input,world,frameEnvironment=null){
     dt=Math.min(dt,.04);
-    // Resolve the initial tyre-contact state before applying drive or steering.
-    // The constructor's default four-wheel support is only a placeholder; on
-    // the first frame an airborne spawn must not receive fictitious tyre force.
-    if(!this._suspensionInitialized)refreshWheelSuspensionVisuals(this,world,this.suspensionSetup);
     const f0=[Math.sin(this.yaw),-Math.cos(this.yaw)],r0=[Math.cos(this.yaw),Math.sin(this.yaw)];
     let fwd=this.vx*f0[0]+this.vz*f0[1],side=this.vx*r0[0]+this.vz*r0[1];
     const speed=Math.abs(fwd);
@@ -410,7 +406,7 @@ export class Car {
     const tireTraction=availableLongitudinalTraction(slope,grip)*groundedFraction;
     const brakeDeceleration=Math.min(20.5,tireTraction);
     const longitudinalGravity=slope.gravityAcceleration*groundedFraction;
-    const slopeInfluence=clamp((slope.totalAngle-.10)/.32,0,1);
+    const slopeInfluence=clamp((slope.totalAngle-.20)/.48,0,1);
     const slopeBlend=slopeInfluence*slopeInfluence*(3-2*slopeInfluence);
     // Preserve the established straight-line acceleration calibration on flat
     // roads. This small reserve fades completely before a steep climb, where
@@ -478,9 +474,9 @@ export class Car {
     // slip angle. Their force difference produces yaw acceleration, while the
     // body keeps its angular momentum instead of being assigned a turn rate
     // directly from the steering wheel.
-    this.steer=damp(this.steer,steer,16,dt);
+    this.steer=damp(this.steer,steer,18,dt);
     const wheelBase=2.72,frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
-    const tyreSpeed=Math.abs(fwd),speedFactor=clamp(tyreSpeed/1.8,0,1);
+    const tyreSpeed=Math.abs(fwd),speedFactor=clamp(tyreSpeed/2.5,0,1);
     const steeringAngle=vehicleSteeringAngle(this.steer,tyreSpeed,grip,slope.normalAcceleration,wheelBase);
     this.steeringAngle=steeringAngle;
     const travelSign=fwd<-.2?-1:1;
@@ -491,15 +487,18 @@ export class Car {
     const rearSlip=Math.atan2(side-rearArm*yawVelocity,speedForSlip);
     const corneringStiffness=vehicleCorneringStiffness(this.spec,speedFactor);
     const rearGripScale=handbrake?.34:1;
-    const corneringGrip=Math.min(1.34,grip*1.12);
-    const frontForceLimit=this.spec.mass*slope.normalAcceleration*corneringGrip*axleLoads.frontShare*groundedFraction;
-    const rearForceLimit=this.spec.mass*slope.normalAcceleration*corneringGrip*axleLoads.rearShare*groundedFraction*rearGripScale;
+    const frontForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.frontShare*groundedFraction;
+    const rearForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction*rearGripScale;
     const frontLateralForce=progressiveTireLateralForce(frontSlip,corneringStiffness*axleLoads.frontShare,frontForceLimit,travelSign);
     const rearLateralForce=progressiveTireLateralForce(rearSlip,corneringStiffness*axleLoads.rearShare,rearForceLimit*rearGripScale,travelSign);
     this.frontSlipAngle=frontSlip;this.rearSlipAngle=rearSlip;
     this.frontLateralForce=frontLateralForce;this.rearLateralForce=rearLateralForce;
     side+=(frontLateralForce+rearLateralForce)/this.spec.mass*dt;
     side+=slope.lateralGravityAcceleration*groundedFraction*dt;
+    // Tyre side-force recovery removes lingering body sideslip, like a grippy
+    // contact patch pulling the car back into line instead of letting it skate.
+    const lateralRecovery=(1.3+grip*1.35)*groundedFraction;
+    side*=Math.exp(-lateralRecovery*dt);
     // Hill-descent control prevents gravity from building runaway speed on
     // steep faces. The correction follows the full downhill vector, including
     // cross-slope travel, and is inactive while the tyres are airborne.
@@ -517,6 +516,14 @@ export class Car {
     const yawTorque=frontArm*frontLateralForce-rearArm*rearLateralForce;
     yawVelocity+=yawTorque/yawInertia*dt;
     yawVelocity=clamp(yawVelocity,-1.8,1.8);
+    // Kinematic bicycle-model assistance: yaw rate follows v/L * tan(delta),
+    // limited by the actual lateral-acceleration budget of the tyres.
+    const maximumLateralAcceleration=grip*slope.normalAcceleration*1.12;
+    const maximumSteeringYawRate=maximumLateralAcceleration/Math.max(tyreSpeed,2);
+    const requestedSteeringYawRate=fwd/wheelBase*Math.tan(steeringAngle);
+    const targetSteeringYawRate=clamp(requestedSteeringYawRate,-maximumSteeringYawRate,maximumSteeringYawRate);
+    const steeringAssistBlend=(1-Math.exp(-7*dt))*.72*groundedFraction;
+    yawVelocity+=(targetSteeringYawRate-yawVelocity)*steeringAssistBlend;
     yawVelocity*=Math.exp(-(groundedFraction>0?.12:.22)*dt);
     const velocityX=f0[0]*fwd+r0[0]*side,velocityZ=f0[1]*fwd+r0[1]*side;
     this.yaw+=yawVelocity*dt;
