@@ -86,7 +86,7 @@ assert.ok(carSource.includes('stepFourWheelSuspension(this,world,dt,this.suspens
 assert.ok(carSource.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed movement must use swept collision substeps');
 assert.ok(suspension.includes('requiredLocalCenter')&&suspension.includes('resolveChassisTerrainContacts')&&suspension.includes('CONTACT_SKIN'),'wheel support and underbody must be corrected against the ground');
 const smoke=await read(new URL('../integration/smoke-test.mjs',import.meta.url),'utf8');
-assert.ok(smoke.includes('rallyTransitionCar')&&smoke.includes('wheelRadiiTested:[.405,.43]'),'dynamic wheel transition test must cover standard and rally tire radii');
+assert.ok(smoke.includes('rallyTransitionCar')&&smoke.includes('wheelRadiiTested:[.36,.38]'),'dynamic wheel transition test must cover standard and rally tire radii');
 const effects=await read(new URL('../../../src/world/effects.js',import.meta.url),'utf8');
 assert.ok(effects.includes("car.surface!=='asphalt'&&car.surface!=='shoulder'"),'off-road dust must use actual surface labels');
 assert.ok(effects.includes('alpha:.38'),'particles must use translucency');
