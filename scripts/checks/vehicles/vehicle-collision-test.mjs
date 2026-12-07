@@ -18,8 +18,33 @@ const stats=system.resolve([headA,headB],1/60);
 assert.equal(stats.contacts,1,'head-on impact should be detected');
 assert.ok(headA.collisionImpulse>0&&headB.collisionImpulse>0,'both cars should receive impact feedback');
 assert.ok(headA.vz> -20&&headB.vz<12,'normal collision impulse should reduce closing speed');
+assert.ok(headA.vz-headB.vz>0&&headA.vz-headB.vz<1.6,
+  'head-on impacts must dissipate most closing speed instead of producing a visible rebound');
 const momentumAfter=headA.spec.mass*headA.vz+headB.spec.mass*headB.vz;
 assert.ok(Math.abs(momentumAfter-momentumBefore)<1e-5,'normal impulse should conserve linear momentum');
+
+// A glancing impact must transfer tangential impulse and spin up both chassis,
+// rather than letting the vehicles skate past one another like ice.
+const glancingA=car(0,0,0),glancingB=car(1.7,-2.8,0);
+glancingA.vx=12;glancingA.vz=-8;
+const glancingContact=vehicleFootprintContact(glancingA,{x:0,z:0,y:0,yaw:0},glancingB,{x:1.7,z:-2.8,y:0,yaw:0});
+assert.ok(glancingContact,'offset vehicle footprints must produce a corner contact');
+const tangent=[-glancingContact.normal[1],glancingContact.normal[0]];
+const tangentBefore=(glancingB.vx-glancingA.vx)*tangent[0]+(glancingB.vz-glancingA.vz)*tangent[1];
+const glancingSystem=new VehicleCollisionSystem();
+const glancingStats=glancingSystem.resolve([glancingA,glancingB],1/60);
+assert.equal(glancingStats.contacts,1,'glancing impact must be resolved');
+assert.ok(Math.abs(glancingA.collisionYawRate)>0.05&&Math.abs(glancingB.collisionYawRate)>0.05,
+  'off-centre contact must apply angular impulse to both vehicles');
+const ra=glancingContact.shapeA.halfWidth,rb=glancingContact.shapeB.halfWidth;
+const px=(0+glancingContact.normal[0]*ra+1.7-glancingContact.normal[0]*rb)*.5;
+const pz=(0+glancingContact.normal[1]*ra-2.8-glancingContact.normal[1]*rb)*.5;
+const rA=[px-glancingA.x,pz-glancingA.z],rB=[px-glancingB.x,pz-glancingB.z];
+const pointA=[glancingA.vx+glancingA.collisionYawRate*rA[1],glancingA.vz-glancingA.collisionYawRate*rA[0]];
+const pointB=[glancingB.vx+glancingB.collisionYawRate*rB[1],glancingB.vz-glancingB.collisionYawRate*rB[0]];
+const tangentAfter=(pointB[0]-pointA[0])*tangent[0]+(pointB[1]-pointA[1])*tangent[1];
+assert.ok(Math.abs(tangentAfter)<Math.abs(tangentBefore)*0.25,
+  'contact friction must remove most tangential slip at the bumper contact point');
 
 const sideA=car(0,0,0),sideB=car(1.4,0,0);
 const sideStats=system.resolve([sideA,sideB],1/60);
