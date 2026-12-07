@@ -567,7 +567,7 @@ export class Car {
     // At low speeds the old linear cap prevented an ordinary parking-lot turn.
     // Let yaw build with speed, while the tyre/grip envelope limits high-speed rotation.
     const speedForYawLimit=Math.abs(fwd);
-    const steeringYawLimit=0.08+speedForYawLimit*0.028;
+    const steeringYawLimit=0.04+speedForYawLimit*0.017;
     const gripYawLimit=grip*slope.normalAcceleration*groundedFraction*0.92/Math.max(4,speedForYawLimit);
     const physicalYawRateLimit=groundedFraction<0.25
       ? 1.8

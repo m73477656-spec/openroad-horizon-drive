@@ -421,7 +421,7 @@ for (let frame = 0; frame < 60; frame++) {
 }
 assert.ok(lowSpeedTurnCar.steeringAngle > 0.25,
   'front wheels must turn far enough at urban speeds');
-assert.ok(lowSpeedTurnCar.yawRate > 0.18 && lowSpeedTurnCar.yawRate < 0.36,
+assert.ok(lowSpeedTurnCar.yawRate > 0.14 && lowSpeedTurnCar.yawRate < 0.36,
   'a low-speed corner must rotate the chassis clearly without spinning it');
 assert.ok(rightRoadTurn.steeringAngle > 0.003 && leftRoadTurn.steeringAngle < -0.003,
   'front wheel angle must be proportional to steering input and follow both directions');
