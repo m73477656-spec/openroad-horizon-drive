@@ -23,7 +23,9 @@ export function vehicleSteeringAngle(input, speed, grip, normalAcceleration = GR
   const base = Number.isFinite(wheelbase) ? Math.max(1.5, wheelbase) : VEHICLE_WHEELBASE;
   const requestedLateralAcceleration = steer * mu * normal * 0.92;
   const wheelAngle = Math.atan(base * requestedLateralAcceleration / Math.max(9, velocity * velocity));
-  const lowSpeedLock = 0.58 - 0.30 * clamp((velocity - 5) / 30, 0, 1);
+  // Keep the front wheels near centre while launching. Large parking-speed
+  // steering angles create a sharp lateral impulse before the chassis is moving.
+  const lowSpeedLock = 0.16 + 0.10 * clamp((velocity - 3) / 12, 0, 1);
   return clamp(wheelAngle, -lowSpeedLock, lowSpeedLock);
 }
 
