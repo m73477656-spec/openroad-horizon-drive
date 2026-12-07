@@ -29,9 +29,9 @@ function rotateVehicleVector(x, y, z, yaw, pitch, roll) {
   const x2 = cr * x - sr * y1;
   const y2 = sr * x + cr * y1;
   return [
-    cy * x2 + sy * z1,
+    cy * x2 - sy * z1,
     y2,
-    -sy * x2 + cy * z1
+    sy * x2 + cy * z1
   ];
 }
 
