@@ -15,7 +15,7 @@ export function visualFor(gl, spec) {
 }
 
 const VEHICLE_STATE_FIELDS = [
-  'y','yaw','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh',
+  'y','yaw','yawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh',
   'wheelSpin','steer','pitch','roll','verticalVelocity','pitchVelocity','rollVelocity','gear','rpm',
   'driftPoints','driftTimer','collisionImpulse','collisionTimer'
 ];
