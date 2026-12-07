@@ -528,6 +528,13 @@ export class Car {
     stepFourWheelSuspension(this,world,dt,this.suspensionSetup);
     resolveChassisTerrainContacts(this,world,dt,this._chassisGroundPoints);
     refreshWheelSuspensionVisuals(this,world,this.suspensionSetup);
+    // The positional chassis solver can add a final contact impulse after the
+    // spring/damper step. If three or four tyres still support the car, cap that
+    // residual upward rebound so a sharp slope seam cannot launch the whole body.
+    // Once the car is genuinely airborne, this support-only clamp is disabled.
+    if((this.suspensionTelemetry?.groundedWheels||0)>=3&&this.verticalVelocity>0.85){
+      this.verticalVelocity=0.85;
+    }
     this.bounce=clamp(Math.abs(this.verticalVelocity)*.018,0,.16);
     this.wheelSpin+=fwd/(this.visual?.wheelRadius||.405)*dt;
     const gearSpeed=Math.abs(fwd*3.6);
