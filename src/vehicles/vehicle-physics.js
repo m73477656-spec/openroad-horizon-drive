@@ -204,7 +204,7 @@ function tyreGrip(surface, weatherGrip, vehicleGrip) {
   // Performance road tyres need a dry peak close to a real semi-slick tyre.
   // Weather still scales that peak down; the floor prevents a paved surface
   // from becoming an uncontrollable zero-grip plane in heavy precipitation.
-  return clamp(surfaceMu * (Math.max(5, finite(vehicleGrip, 8.5)) / 8.5) * 1.50 * weatherFactor, 0.42, 1.85);
+  return clamp(surfaceMu * (Math.max(5, finite(vehicleGrip, 8.5)) / 8.5) * 1.56 * weatherFactor, 0.42, 1.85);
 }
 
 function integrateWheelRotation(car, index, driveTorque, brakeTorque, step, radius, longitudinalSpeed) {
