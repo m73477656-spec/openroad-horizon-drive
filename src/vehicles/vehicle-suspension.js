@@ -253,8 +253,8 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   // Grounded suspension damps body oscillation. In free flight, angular momentum
   // is retained and only weak aerodynamic damping acts on pitch and roll.
   const contactRatio = groundedWheels / VEHICLE_WHEEL_MOUNTS.length;
-  car.pitchVelocity *= Math.exp(-(0.75 + 5.4 * contactRatio) * step);
-  car.rollVelocity *= Math.exp(-(0.75 + 6.0 * contactRatio) * step);
+  car.pitchVelocity *= Math.exp(-(0.22 + 5.4 * contactRatio) * step);
+  car.rollVelocity *= Math.exp(-(0.22 + 6.0 * contactRatio) * step);
   const nextPitch = pitch + car.pitchVelocity * step;
   const nextRoll = roll + car.rollVelocity * step;
   // Grounded contact keeps the chassis within its stable support envelope.
