@@ -79,8 +79,8 @@ resolveChassisTerrainContacts(bumpCar, bumpWorld, 1 / 60, bumpCar._chassisGround
 refreshWheelSuspensionVisuals(bumpCar, bumpWorld, bumpCar.suspensionSetup);
 advanceSuspension(bumpCar, bumpWorld, 90);
 assert.ok(Number.isFinite(bumpCar.roll) && Math.abs(bumpCar.roll) < 0.55
-  && Number.isFinite(bumpCar.rollVelocity) && Math.abs(bumpCar.rollVelocity) < 0.8,
-  'one-wheel bump oscillation must be damped rather than driving the chassis into a roll limit');
+  && Number.isFinite(bumpCar.rollVelocity) && Math.abs(bumpCar.rollVelocity) < 0.22,
+  `one-wheel bump oscillation must settle quickly instead of continuing to rock (roll rate=${bumpCar.rollVelocity.toFixed(3)} rad/s)`);
 
 const oneWheelDropWorld = heightWorld((_x, z) => (x => {
   const dx = x + 0.94, dz = z - 1.43;
