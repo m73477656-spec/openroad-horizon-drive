@@ -6,10 +6,10 @@ const CG_HEIGHT = 0.55;
 const FRONT_STATIC_SHARE = 0.52;
 const WHEEL_INERTIA = 1.55;
 const WHEEL_LAYOUT = Object.freeze([
-  { x: -TRACK_WIDTH * 0.5, z: -WHEELBASE * 0.5, front: false, left: true },
-  { x:  TRACK_WIDTH * 0.5, z: -WHEELBASE * 0.5, front: false, left: false },
-  { x: -TRACK_WIDTH * 0.5, z:  WHEELBASE * 0.5, front: true, left: true },
-  { x:  TRACK_WIDTH * 0.5, z:  WHEELBASE * 0.5, front: true, left: false }
+  { x: -TRACK_WIDTH * 0.5, z: WHEELBASE * 0.5, front: false, left: true },
+  { x:  TRACK_WIDTH * 0.5, z: WHEELBASE * 0.5, front: false, left: false },
+  { x: -TRACK_WIDTH * 0.5, z: -WHEELBASE * 0.5, front: true, left: true },
+  { x:  TRACK_WIDTH * 0.5, z: -WHEELBASE * 0.5, front: true, left: false }
 ]);
 const GEAR_RATIOS = Object.freeze([3.18, 2.19, 1.61, 1.26, 0.98, 0.76]);
 const SPEC_TUNING = new WeakMap();
@@ -230,10 +230,10 @@ function chooseGear(car, tuning, speed, engineRPM, reverse, step) {
   if (reverse) {
     car.gear = -1;
     car._shiftTimer = Math.max(0, finite(car._shiftTimer) - step);
-    return 2.85;
+    return -2.85;
   }
   if (car.gear < 1 || car.gear > GEAR_RATIOS.length) car.gear = 1;
-  car._shiftTimer = Math.max(0, finite(car._shiftTimer) - 0.0083);
+  car._shiftTimer = Math.max(0, finite(car._shiftTimer) - step);
   if (car._shiftTimer <= 0) {
     if (engineRPM > tuning.redlineRPM * 0.94 && car.gear < GEAR_RATIOS.length && speed > 5) {
       car.gear++;
@@ -366,8 +366,8 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     for (let index = 0; index < 4; index++) {
       const wheel = WHEEL_LAYOUT[index];
       const steerAngle = steering.wheels[index];
-      const pointForwardSpeed = forwardSpeed + yawRate * wheel.x;
-      const pointRightSpeed = sideSpeed + yawRate * wheel.z;
+      const pointForwardSpeed = forwardSpeed - yawRate * wheel.x;
+      const pointRightSpeed = sideSpeed - yawRate * wheel.z;
       const wheelForwardSpeed = pointForwardSpeed * Math.cos(steerAngle)
         + pointRightSpeed * Math.sin(steerAngle);
       const wheelRightSpeed = -pointForwardSpeed * Math.sin(steerAngle)
@@ -423,7 +423,7 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
       const bodyRightForce = longitudinalForce * Math.sin(steerAngle) + lateralForce * Math.cos(steerAngle);
       sumForwardForce += bodyForwardForce;
       sumRightForce += bodyRightForce;
-      yawMoment += wheel.z * bodyRightForce - wheel.x * bodyForwardForce;
+      yawMoment += -wheel.x * bodyForwardForce - wheel.z * bodyRightForce;
       if (wheel.front) frontLateralForce += lateralForce;
       else rearLateralForce += lateralForce;
       driveBudget += driveShares[index] * frictionLimit;
@@ -470,8 +470,8 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     car.x = finite(car.x) + car.vx * step;
     car.z = finite(car.z) + car.vz * step;
     car.yawRate = yawRate;
-    car.longitudinalG = clamp((forwardSpeed - previousForward) / step / GRAVITY, -4, 4);
-    car.lateralG = clamp((sideSpeed - previousSide) / step / GRAVITY, -4, 4);
+    car.longitudinalG = clamp(((forwardSpeed - previousForward) / step - yawRate * sideSpeed) / GRAVITY, -4, 4);
+    car.lateralG = clamp(((sideSpeed - previousSide) / step + yawRate * forwardSpeed) / GRAVITY, -4, 4);
     car.slopeAngle = plane.angle;
     car.slopeGrade = plane.grade;
     car.slopeLateralGrade = plane.lateralGrade;

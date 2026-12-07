@@ -32,6 +32,11 @@ function advance(car, world, controls, frames, dt = 1 / 60) {
 
 assert.equal(VEHICLE_DYNAMICS_CONSTANTS.wheels.length, 4,
   'the live dynamics model must resolve four separate wheel contacts');
+assert.ok(VEHICLE_DYNAMICS_CONSTANTS.wheels[0].z > 0
+  && VEHICLE_DYNAMICS_CONSTANTS.wheels[2].z < 0
+  && VEHICLE_DYNAMICS_CONSTANTS.wheels[0].front === false
+  && VEHICLE_DYNAMICS_CONSTANTS.wheels[2].front === true,
+  'wheel-force indices must match the suspension order: rear pair first, front pair second');
 assert.ok(VEHICLE_DYNAMICS_CONSTANTS.wheelbase > 2.5
   && VEHICLE_DYNAMICS_CONSTANTS.trackWidth > 1.5,
   'wheel geometry must use a real wheelbase and track width');
