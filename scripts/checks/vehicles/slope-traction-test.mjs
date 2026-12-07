@@ -288,6 +288,19 @@ assert.ok(Math.abs(launchCar.yaw)<0.45,
   `a car must accelerate from rest without spinning around (yaw=${(launchCar.yaw*180/Math.PI).toFixed(1)} deg, yawRate=${launchCar.yawRate.toFixed(2)} rad/s)`);
 assert.ok(Math.abs(launchCar.yawRate)<0.35,
   'low-speed launch yaw rate must remain bounded instead of snapping into a spin');
+
+// Releasing the throttle on level ground must let rolling/engine resistance
+// bring the vehicle to a complete stop instead of preserving speed indefinitely.
+const coastingCar=new Car(rwdSpec,null,0,0);
+coastingCar.y=-0.015;
+coastingCar.vz=-18;
+coastingCar.forwardSpeed=18;
+for(let frame=0;frame<1500;frame++){
+  coastingCar.suspensionTelemetry.groundedWheels=4;
+  coastingCar.update(1/60,{throttle:0,brake:0,steer:0,handbrake:false,boost:false},flatWorld);
+}
+assert.ok(Math.abs(coastingCar.forwardSpeed)<0.2,
+  `a car must come to rest after the driver releases the throttle (speed=${coastingCar.forwardSpeed.toFixed(2)} m/s)`);
 const rwdModerate = simulateGrade(rwdSpec, 20);
 const rwdComfortableGrade = simulateGrade(rwdSpec, 16, 240);
 const rwdExcessive = simulateGrade(rwdSpec, 50);
