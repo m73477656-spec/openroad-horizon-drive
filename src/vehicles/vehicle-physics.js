@@ -270,7 +270,7 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
   const driveShares = drivenWheelShares(car.spec?.drive);
   const worldEnvironment = frameEnvironment || world.environment?.() || { grip: 1 };
   const weatherGrip = finite(worldEnvironment.grip, 1);
-  const substeps = clamp(Math.ceil(frameTime / (1 / 120)), 1, 6);
+  const substeps = clamp(Math.ceil(frameTime / (1 / 240)), 1, 12);
   const step = frameTime / substeps;
 
   if (!Array.isArray(car.wheelAngularSpeed) || car.wheelAngularSpeed.length !== 4) car.wheelAngularSpeed = [0, 0, 0, 0];
