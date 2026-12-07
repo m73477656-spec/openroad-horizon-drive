@@ -33,10 +33,10 @@ jobs:
           mkdir -p site
           cp index.html site/index.html
 
-      - name: Enable and configure GitHub Pages
+      # GitHub does not allow GITHUB_TOKEN to create the Pages site automatically.
+      # Enable Pages once in Settings > Pages and select GitHub Actions as the source.
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
