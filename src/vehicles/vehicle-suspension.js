@@ -216,7 +216,7 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
     }
     groundedWheels++;
 
-    const springForce = normalLoad + wheelCompression * SPRING_RATE - rate * 4300;
+    const springForce = normalLoad + wheelCompression * SPRING_RATE + rate * 4300;
     const bumpStopForce = Math.max(0, rawCompression - MAX_BUMP_TRAVEL) * BUMP_STOP_RATE;
     const forceAlongNormal = Math.max(0, Math.min(normalLoad * 4.5, springForce + bumpStopForce));
     const verticalForce = forceAlongNormal * normalY;
