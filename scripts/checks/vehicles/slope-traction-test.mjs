@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { sampleVehicleSlope, availableLongitudinalTraction } from '../../../src/vehicles/slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
+import { terrainMeshHeightAt } from '../../../src/world/world.js';
 import { Car } from '../../../src/vehicles/car.js';
 import { CARS } from '../../../src/vehicles/cars.js';
 
@@ -31,9 +32,44 @@ const downhill = sampleVehicleSlope({
 assert.ok(downhill.grade < 0, 'terrain falling forward must produce a negative grade');
 assert.ok(downhill.gravityAcceleration > 0, 'gravity must accelerate forward travel downhill');
 
+const crossGrade = 0.30;
+const crossSlope = sampleVehicleSlope({
+  heightAt: (x, z) => -z * grade + x * crossGrade,
+  surfaceHeightAt: (x, z) => -z * grade + x * crossGrade
+}, 0, 0, 0);
+const planeNormalLength = Math.sqrt(1 + grade * grade + crossGrade * crossGrade);
+assert.ok(Math.abs(crossSlope.grade - grade) < 1e-9, 'four contacts must preserve longitudinal grade');
+assert.ok(Math.abs(crossSlope.lateralGrade - crossGrade) < 1e-9, 'four contacts must detect cross-slope grade');
+assert.ok(Math.abs(crossSlope.normalAcceleration - 9.81 / planeNormalLength) < 1e-9,
+  'cross-slope must reduce available normal load');
+assert.ok(Math.abs(crossSlope.lateralGravityAcceleration + 9.81 * crossGrade / planeNormalLength) < 1e-9,
+  'gravity must act laterally on cross-slope');
+const nearVertical = sampleVehicleSlope({
+  heightAt: (_x, z) => -z * 5,
+  surfaceHeightAt: (_x, z) => -z * 5
+}, 0, 0, 0);
+assert.ok(nearVertical.grade > 4.9 && nearVertical.angle > 1.35,
+  'very steep surfaces must not be hidden by a low grade clamp');
+
 const traction = availableLongitudinalTraction(uphill, 0.8);
 assert.ok(traction > 0 && traction < 9.81 * 0.8, 'slope traction must be limited by the reduced normal force');
 assert.equal(availableLongitudinalTraction(uphill, -1), 0, 'negative grip must never create traction');
+assert.equal(VEHICLE_CONTACT_HALF_LENGTH, 1.43, 'slope contact length must match the suspension layout');
+assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.94, 'slope contact width must match the suspension layout');
+
+// Physics samples must interpolate the same two triangles that addTerrain emits.
+const terrainStep = 240 / 36, meshTerrain = (x, z) => x * z;
+const meshX = 2.1, meshZ = 4.4;
+const gridX = Math.floor(meshX / terrainStep), gridZ = Math.floor(meshZ / terrainStep);
+const x0 = gridX * terrainStep, z0 = gridZ * terrainStep;
+const u = (meshX - x0) / terrainStep, v = (meshZ - z0) / terrainStep;
+const a = meshTerrain(x0, z0), c = meshTerrain(x0, z0 + terrainStep);
+const e = meshTerrain(x0 + terrainStep, z0 + terrainStep), d = meshTerrain(x0 + terrainStep, z0);
+const expectedMeshHeight = u <= v
+  ? (1 - v) * a + (v - u) * c + u * e
+  : (1 - u) * a + v * e + (u - v) * d;
+assert.ok(Math.abs(terrainMeshHeightAt(meshX, meshZ, meshTerrain) - expectedMeshHeight) < 1e-10,
+  'physics terrain sample must use visible terrain triangle interpolation');
 
 function makePhysicsWorld(gradeValue) {
   const heightAt = (_x, z) => -z * gradeValue;
@@ -69,6 +105,30 @@ for (let frame = 0; frame < 120; frame++) {
 assert.ok(mildCar.forwardSpeed > 3, 'a drivable road grade must remain climbable');
 assert.ok(mildCar.slopeAngle > 0, 'mild incline must be exposed to vehicle telemetry');
 
+// A single driven axle cannot use the full four-tyre normal-force budget.
+// AWD retains a measurable climbing advantage without climbing excessive faces.
+function simulateGrade(spec, angleDegrees, frames = 240) {
+  const gradeValue = Math.tan(angleDegrees * Math.PI / 180);
+  const car = new Car(spec, null, 0, 0);
+  car.yaw = 0;
+  const world = makePhysicsWorld(gradeValue);
+  for (let frame = 0; frame < frames; frame++) {
+    car.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }, world);
+  }
+  return car;
+}
+const rwdSpec = CARS.find(car => car.drive === 'RWD' && Number.isFinite(car.power) && Number.isFinite(car.mass));
+const awdSpec = CARS.find(car => car.drive === 'AWD' && Number.isFinite(car.power) && Number.isFinite(car.mass));
+assert.ok(rwdSpec && awdSpec, 'catalog must include RWD and AWD vehicles');
+const rwdModerate = simulateGrade(rwdSpec, 25);
+const rwdExcessive = simulateGrade(rwdSpec, 36);
+const awdSteep = simulateGrade(awdSpec, 36);
+const awdExcessive = simulateGrade(awdSpec, 43);
+assert.ok(rwdModerate.forwardSpeed > 1, 'RWD must remain capable on a moderate 25-degree climb');
+assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must not sustain a 36-degree climb');
+assert.ok(awdSteep.forwardSpeed > 1, 'AWD must retain an advantage on a steep 36-degree climb');
+assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must not sustain an excessive 43-degree climb');
+
 const cachedGripControls = { throttle: 0.8, brake: 0, steer: 0.1, handbrake: false, boost: false };
 let legacyEnvironmentCalls = 0;
 const cachedGripWorld = {
@@ -96,5 +156,9 @@ console.log('Slope-aware vehicle physics test passed:', {
   uphillGrade: uphill.grade,
   downhillGravityAcceleration: downhill.gravityAcceleration,
   steepInclineSpeed: Number(steepCar.forwardSpeed.toFixed(3)),
-  mildInclineSpeed: Number(mildCar.forwardSpeed.toFixed(3))
+  mildInclineSpeed: Number(mildCar.forwardSpeed.toFixed(3)),
+  rwdModerateClimb: Number(rwdModerate.forwardSpeed.toFixed(3)),
+  rwdSteepClimb: Number(rwdExcessive.forwardSpeed.toFixed(3)),
+  awdSteepClimb: Number(awdSteep.forwardSpeed.toFixed(3)),
+  awdExcessiveClimb: Number(awdExcessive.forwardSpeed.toFixed(3))
 });
