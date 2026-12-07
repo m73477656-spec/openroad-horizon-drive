@@ -64,6 +64,14 @@ assert.ok(Math.abs(rampCar.pitch - rampAngle) < 0.20,
 assert.ok(rampCar.chassisContactStats.residualPenetration < 0.035,
   'the chassis support envelope must not remain buried in a planar ramp');
 
+const steepRampAngle = 42 * Math.PI / 180;
+const steepRampGrade = Math.tan(steepRampAngle);
+const steepRampWorld = heightWorld((_x, z) => -z * steepRampGrade);
+const steepRampCar = makeCar({ pitch: steepRampAngle });
+advanceSuspension(steepRampCar, steepRampWorld, 30);
+assert.ok(steepRampCar.suspensionTelemetry.groundedWheels >= 3,
+  `the tyre contact patch must follow a steep plane when the chassis is aligned (grounded=${steepRampCar.suspensionTelemetry.groundedWheels}, compression=${steepRampCar.wheelCompression.map(value=>value.toFixed(3)).join('/')})`);
+
 const bumpWorld = heightWorld((x, z) => {
   const dx = x - 0.94, dz = z - 1.43;
   return dx * dx + dz * dz < 0.48 * 0.48 ? 0.24 : 0;
