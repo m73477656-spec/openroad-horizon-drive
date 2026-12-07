@@ -380,7 +380,10 @@ export class Car {
     const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1;
     // Tune dry-road friction to the full car catalogue instead of capping almost
     // every road car near 0.9g. Rain and snow still scale the surface coefficient.
-    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/8.4),.28,1.22);
+    // The catalogue is tuned for performance road tyres. Use a stronger dry
+    // baseline, then let weather and the sampled surface reduce it. The axle
+    // load and combined-slip limits still cap the actual force at each tyre.
+    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/8.4)*1.45,.28,1.8);
     const slope=sampleVehicleSlope(world,this.x,this.z,this.yaw);
     const groundedWheels=clamp(Number(this.suspensionTelemetry?.groundedWheels??4),0,4);
     const groundedFraction=groundedWheels/4;
