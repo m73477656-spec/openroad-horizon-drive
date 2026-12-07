@@ -76,12 +76,15 @@ export function vehicleMaximumClimbAngle(spec = {}) {
 export function vehicleUphillEnvelope(spec, uphillAngle) {
   const angle = Number.isFinite(uphillAngle) ? Math.max(0, uphillAngle) : 0;
   const maximumAngle = vehicleMaximumClimbAngle(spec);
-  const fadeStart = maximumAngle - 4 * DEG;
+  const fadeStart = maximumAngle - 6 * DEG;
   const t = clamp((angle - fadeStart) / (maximumAngle - fadeStart), 0, 1);
   const smooth = t * t * (3 - 2 * t);
   const excess = Math.max(0, angle - maximumAngle);
+  // Once beyond the vehicle's sustainable grade, allow only a very slow
+  // crawl while momentum is scrubbed. The previous 2.2 m/s entry cap let a
+  // fast approach travel too far onto a face before the controller caught it.
   const maxUphillSpeed = excess > 0
-    ? Math.max(0.45, 2.2 - excess * 8)
+    ? Math.max(0.25, 0.72 - excess * 2.25)
     : Infinity;
   return {
     maximumAngle,
