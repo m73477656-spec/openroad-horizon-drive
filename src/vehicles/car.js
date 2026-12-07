@@ -560,8 +560,10 @@ export class Car {
     // Prevent the chassis from rotating faster than its forward motion can
     // support. This is especially important during launch, when tyre forces
     // otherwise can spin a nearly stationary car around its vertical axis.
-    const physicalYawRateLimit=Math.min(1.15,
-      0.06+Math.abs(fwd)*Math.tan(Math.abs(steeringAngle))/wheelBase*1.35);
+    // Limit low-speed yaw to a gentle, speed-proportional response. A large
+    // steering input at launch must not rotate the chassis faster than it can
+    // build forward speed; the cap opens up progressively for road-speed turns.
+    const physicalYawRateLimit=Math.min(0.36,0.025+Math.abs(fwd)*0.0125);
     yawVelocity=clamp(yawVelocity,-physicalYawRateLimit,physicalYawRateLimit);
     // Heading follows integrated tyre moment. There is deliberately no separate
     // kinematic yaw-rate assist that can rotate the body faster than its velocity.
