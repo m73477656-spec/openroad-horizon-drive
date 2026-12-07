@@ -30,13 +30,16 @@ assert.ok(world.includes("addCurvedCandidate('highway'")&&world.includes("addCur
 const rendererSource=await read(new URL('../../../src/rendering/renderer.js',import.meta.url),'utf8');
 assert.ok(rendererSource.includes("new URLSearchParams(globalThis.location?.search||'').get('shadow')")&&rendererSource.includes('[512,1024,1536,2048].includes(shadowParam)?shadowParam:1536'),'shadow resolution query must accept only supported sizes and default to 1536');
 const car=await read(new URL('../../../src/vehicles/car.js',import.meta.url),'utf8');
-assert.ok(car.includes('surfaceHeightAt?.(wx,wz,this.yaw)'),'suspension wheels must sample the visible road or terrain surface');
-assert.ok(car.includes('this.wheelSurfaceHeights=wheelPoints.slice()')&&car.includes('suspensionRotation[1]')&&car.includes('requiredLocalCenter')&&car.includes('wheelRadius||.405'),'wheels must stay attached to the chassis with pitch/roll-aware suspension travel');
+const suspension=await read(new URL('../../../src/vehicles/vehicle-suspension.js',import.meta.url),'utf8');
+assert.ok(car.includes('stepFourWheelSuspension(this,world,dt,this.suspensionSetup)')&&car.includes('resolveChassisTerrainContacts(this,world,dt,this._chassisGroundPoints)'),
+  'vehicle update must integrate per-wheel suspension and chassis terrain contacts');
+assert.ok(suspension.includes('world?.surfaceHeightAt')&&suspension.includes('createChassisGroundProbePoints')&&suspension.includes('VEHICLE_WHEEL_MOUNTS'),
+  'suspension and underbody contacts must use the shared road/terrain surface with four wheel anchors');
 const slopePhysics=await read(new URL('../../../src/vehicles/slope-physics.js',import.meta.url),'utf8');
-assert.ok(car.includes('const wheelBaseHalf=VEHICLE_CONTACT_HALF_LENGTH,trackHalf=VEHICLE_CONTACT_HALF_WIDTH,')
+assert.ok(suspension.includes('WHEELBASE_HALF = 1.43')&&suspension.includes('TRACK_HALF = 0.94')
   &&slopePhysics.includes('VEHICLE_CONTACT_HALF_LENGTH = 1.43')
   &&slopePhysics.includes('VEHICLE_CONTACT_HALF_WIDTH = 0.94'),
-  'suspension and slope physics must share the rendered wheelbase and track width');
+  'suspension, traction and contact geometry must share wheelbase and track dimensions');
 assert.ok(car.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed collision movement must be substepped');
 const main=await read(new URL('../../../src/app/main.js',import.meta.url),'utf8');
 const uploadBudget=await read(new URL('../../../src/world/upload-budget.js',import.meta.url),'utf8');
