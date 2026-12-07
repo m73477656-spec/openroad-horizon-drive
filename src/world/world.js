@@ -71,7 +71,7 @@ export function isDryFootprintAt(x,z,radius,mapSeed=0,heightAt=terrainHeight,bas
 export const MAX_BUILDING_SITE_RELIEF=2.6;
 const TERRAIN_GRID_STEP=CHUNK_SIZE/SEGMENTS;
 const BUILDING_FOUNDATION_LIFT=.18;
-function terrainMeshHeightAt(x,z,heightAt){
+export function terrainMeshHeightAt(x,z,heightAt=terrainHeight){
   const gx=Math.floor(x/TERRAIN_GRID_STEP),gz=Math.floor(z/TERRAIN_GRID_STEP);
   const x0=gx*TERRAIN_GRID_STEP,z0=gz*TERRAIN_GRID_STEP,u=clamp((x-x0)/TERRAIN_GRID_STEP,0,1),v=clamp((z-z0)/TERRAIN_GRID_STEP,0,1);
   const x1=x0+TERRAIN_GRID_STEP,z1=z0+TERRAIN_GRID_STEP;
@@ -1679,7 +1679,7 @@ export const CHUNK_GEOMETRY_BUDGET_BYTES=144*1024*1024;
 
 export class World {
   constructor(gl,{worker=false,workerCount=2}={}) {
-    this.gl=gl;this.chunks=new Map();this.collisionGrid=new Map();this.collisionChunkKeys=new Map();this.collisionChunkMaxRadius=new Map();this.maxCollisionRadius=0;this.center=[999999,999999];this.biome='plains';
+    this.gl=gl;this._terrainContactHeightCache=new Map();this.chunks=new Map();this.collisionGrid=new Map();this.collisionChunkKeys=new Map();this.collisionChunkMaxRadius=new Map();this.maxCollisionRadius=0;this.center=[999999,999999];this.biome='plains';
     this.weather='clear';this.weatherTimer=0;this.timeOfDay=.34;this.discovery=0;this.map=MAPS[0];this.mapSeed=this.map.seed;
     this.environmentResult={lightDirection:[0,0,0],sunPower:.16,lightning:0,headlightPower:0,fog:[0,0,0],fogNear:150,fogFar:1000,wetness:0,grip:1,precipitation:'none',wind:.35,cloudShadow:.18,sky:{horizon:[.045,.075,.13],zenith:[.015,.035,.08],sunDirection:[0,1,0],cloudCover:.28,lightning:0,storm:0}};
     // Standalone builds embed a self-contained classic-worker bundle. Prefer it
@@ -2061,11 +2061,20 @@ export class World {
     const next=MAPS.find(m=>m.id===mapId)||MAPS[0]; if(next.id===this.map.id)return false;
     this.worldVersion++;this.pendingJobs=[];this.inFlightJobs.clear();this.desiredChunkLods.clear();this.completedUploads=[];this.collisionGrid.clear();this.collisionChunkKeys.clear();this.collisionChunkMaxRadius.clear();this.maxCollisionRadius=0;for(const pending of this.uploadQueue)if(!pending.committed)this._deleteChunk(pending.chunk);this.uploadQueue=[];this.desiredChunks.clear();
     for(const chunk of this.chunks.values())this._deleteChunk(chunk);
-    this.chunks.clear();this._staleChunks.clear();this.inFlightJobs.clear();this.desiredChunkLods.clear();this.map=next;this.mapSeed=next.seed;this.center=[999999,999999];return true;
+    this.chunks.clear();this._staleChunks.clear();this.inFlightJobs.clear();this.desiredChunkLods.clear();this.map=next;this.mapSeed=next.seed;this._terrainContactHeightCache.clear();this.center=[999999,999999];return true;
   }
   setWeather(weatherId){this.weather=WEATHER_TYPES.some(w=>w.id===weatherId)?weatherId:'clear';this.weatherTimer=0;}
   biomeAt(x, z) { return biomeAt(x, z, this.mapSeed); }
   heightAt(x, z) { return terrainHeight(x, z, this.mapSeed); }
+  _terrainGridVertexHeight(x,z){
+    const gx=Math.round(x/TERRAIN_GRID_STEP),gz=Math.round(z/TERRAIN_GRID_STEP),key=`${gx},${gz}`;
+    const cached=this._terrainContactHeightCache.get(key);
+    if(cached!==undefined)return cached;
+    if(this._terrainContactHeightCache.size>=4096)this._terrainContactHeightCache.clear();
+    const height=this.heightAt(gx*TERRAIN_GRID_STEP,gz*TERRAIN_GRID_STEP);
+    this._terrainContactHeightCache.set(key,height);
+    return height;
+  }
   roadDistance(x, z) { return distanceToRoad(x, z, this.mapSeed); }
   roadSpacing(){return roadGridSpacing(this.mapSeed);}
   mapRoadFeatures(centerX,centerZ,range=760){
@@ -2137,7 +2146,10 @@ export class World {
   surfaceHeightAt(x,z,yaw=null){
     const info=this.roadInfoAt(x,z,yaw);
     if(info.distance<=info.halfWidth)return this.roadHeightAt(x,z,info);
-    return this.heightAt(x,z);
+    // Off-road contact follows the same globally aligned triangles as addTerrain.
+    // This prevents tyre physics from sampling a smoothed analytic height that
+    // differs from the actual rendered terrain mesh.
+    return terrainMeshHeightAt(x,z,(sx,sz)=>this._terrainGridVertexHeight(sx,sz));
   }
   resolveVehicleCollision(x, z, vx, vz, carRadius = 2.15) {
     let px = x, pz = z, outVx = vx, outVz = vz, hit = false, impact = 0, hitType = '';
@@ -2162,7 +2174,7 @@ export class World {
     }
     return { x: px, z: pz, vx: outVx, vz: outVz, hit, impact, type: hitType };
   }
-  updateEnvironment(dt) { this.timeOfDay=(this.timeOfDay+dt*.0007)%1;this.weatherTimer+=dt; }
+  updateEnvironment(dt) { this._terrainContactHeightCache.clear();this.timeOfDay=(this.timeOfDay+dt*.0007)%1;this.weatherTimer+=dt; }
   environment() {
     const result=this.environmentResult,sky=result.sky,horizon=sky.horizon,zenith=sky.zenith,lightDirection=result.lightDirection,sunDirection=sky.sunDirection;
     const sunAngle=this.timeOfDay*Math.PI*2-Math.PI*.5,sunY=Math.sin(sunAngle),sunX=Math.cos(sunAngle)*.6;
