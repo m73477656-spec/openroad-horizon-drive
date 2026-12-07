@@ -82,7 +82,7 @@ const oneWheelDropWorld = heightWorld((_x, z) => (x => {
 })(_x));
 const dropCar = makeCar();
 advanceSuspension(dropCar, oneWheelDropWorld, 90);
-assert.ok(dropCar.suspensionTelemetry.groundedWheels <= 4,
+assert.ok(dropCar.suspensionTelemetry.groundedWheels < 4,
   'wheel contact state must remain bounded when one corner drops away');
 
 const contactCar = makeCar({ y: -0.65 });
