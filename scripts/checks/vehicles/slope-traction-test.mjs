@@ -139,7 +139,7 @@ const handbrakeCar = carOnFlat(rwd);
 handbrakeCar.vz = -18;
 advance(handbrakeCar, flatWorld(), { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false }, 90);
 assert.ok(Math.abs(handbrakeCar.forwardSpeed) < 10,
-  'the handbrake must apply real rear-axle brake torque');
+  `the handbrake must apply real rear-axle brake torque (speed=${handbrakeCar.forwardSpeed.toFixed(2)} m/s, rearLoads=${handbrakeCar.wheelNormalLoads.slice(0,2).map(Math.round).join('/')}, rearSlip=${handbrakeCar.wheelSlipRatio.slice(0,2).map(value=>value.toFixed(2)).join('/')})`);
 
 const weatherCar = carOnFlat(rwd);
 weatherCar.update(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false },
