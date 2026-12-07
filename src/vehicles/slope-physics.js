@@ -10,7 +10,7 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 export const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
-export const VEHICLE_CONTACT_HALF_WIDTH = 0.94;
+export const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
 function sampleHeight(world, x, z, yaw) {
   let height;
