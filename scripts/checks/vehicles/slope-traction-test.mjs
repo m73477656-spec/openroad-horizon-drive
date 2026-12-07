@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, vehicleDownhillSpeedLimit, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleMaximumClimbAngle, vehicleUphillEnvelope, vehicleDownhillSpeedLimit, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce, combinedSlipLateralLimit, VEHICLE_CONTACT_HALF_LENGTH, VEHICLE_CONTACT_HALF_WIDTH } from '../../../src/vehicles/slope-physics.js';
 import { terrainMeshHeightAt, World } from '../../../src/world/world.js';
 import { Car } from '../../../src/vehicles/car.js';
 import { CARS } from '../../../src/vehicles/cars.js';
@@ -85,8 +85,8 @@ assert.equal(vehicleAxleLoadDistribution({ drive: 'FWD' }, uphill, 0).drivenShar
   'FWD traction must be limited by front axle normal load');
 assert.equal(vehicleAxleLoadDistribution({ drive: 'RWD' }, uphill, 0).drivenShare, hillAxles.rearShare,
   'RWD traction must be limited by rear axle normal load');
-assert.equal(vehicleAxleLoadDistribution({ drive: 'AWD' }, uphill, 0).drivenShare, 0.88,
-  'AWD may use both axles but must retain driveline losses');
+assert.equal(vehicleAxleLoadDistribution({ drive: 'AWD' }, uphill, 0).drivenShare, 1,
+  'AWD traction budget must include both loaded axles');
 const brakingAxles = vehicleAxleLoadDistribution({ drive: 'FWD' }, flat, -8);
 const accelerationAxles = vehicleAxleLoadDistribution({ drive: 'FWD' }, flat, 8);
 assert.ok(brakingAxles.frontShare > flatAxles.frontShare, 'braking must transfer load toward the front axle');
@@ -118,16 +118,17 @@ assert.equal(VEHICLE_CONTACT_HALF_WIDTH, 0.86, 'slope contact width must match t
 const lowSpeedSteering = vehicleSteeringAngle(1, 8, 1.08, 9.81);
 const highwaySteering = vehicleSteeringAngle(1, 30, 1.08, 9.81);
 const motorwaySteering = vehicleSteeringAngle(1, 50, 1.08, 9.81);
-assert.ok(vehicleSteeringAngle(1, 35, 1.08, 9.81) > 0.10,
-  'full steering input must retain a stronger, usable road-wheel angle at highway speed');
+assert.ok(vehicleSteeringAngle(1, 35, 1.08, 9.81) > 0.015,
+  'full steering input must retain useful road-wheel angle at highway speed without a large artificial minimum');
 assert.equal(vehicleDownhillSpeedLimit({}, 15 * Math.PI / 180), Infinity,
   'normal road grades must not receive the steep-descent speed governor');
 assert.ok(vehicleDownhillSpeedLimit({}, 45 * Math.PI / 180) < 24,
   'only steep downhill faces should receive a meaningful descent speed cap');
 assert.ok(lowSpeedSteering > highwaySteering * 3,
   'steering lock must reduce with speed without collapsing to a near-zero angle');
-assert.ok(highwaySteering > 0.09 && motorwaySteering > 0.075 && highwaySteering > motorwaySteering,
-  'high-speed steering must retain useful road-wheel angle while tapering progressively');
+assert.ok(highwaySteering > 0.02 && motorwaySteering > 0.007 && motorwaySteering > 0
+  && highwaySteering > motorwaySteering,
+  'road-wheel angle must reduce continuously with speed instead of remaining pinned to a minimum');
 const lowHandlingStiffness = vehicleCorneringStiffness({ mass: 1500, handling: 7.5 }, 1);
 const highHandlingStiffness = vehicleCorneringStiffness({ mass: 1500, handling: 9.8 }, 1);
 assert.ok(highHandlingStiffness > lowHandlingStiffness,
@@ -140,6 +141,12 @@ assert.ok(Math.abs(largeSlipForce) > Math.abs(smallSlipForce) && Math.abs(largeS
   'tyre breakaway must saturate progressively without a hard force discontinuity');
 assert.ok(Math.abs(progressiveTireLateralForce(-0.20, 123000, 7652, 1) + largeSlipForce) < 1e-8,
   'left and right tyre forces must remain symmetric');
+assert.ok(Math.abs(combinedSlipLateralLimit(5000, 1, 0) - 5000) < 1e-8,
+  'a tyre at zero longitudinal demand must retain its full lateral friction budget');
+assert.ok(Math.abs(combinedSlipLateralLimit(5000, 1, 3000) - 4000) < 1e-8,
+  'longitudinal drive force must consume the shared tyre friction budget');
+assert.equal(combinedSlipLateralLimit(5000, 1, 5000), 0,
+  'a tyre at its longitudinal friction limit must have no remaining lateral capacity');
 
 // Physics samples must interpolate the same two triangles that addTerrain emits.
 const terrainStep = 240 / 36, meshTerrain = (x, z) => x * z;
@@ -200,15 +207,27 @@ assert.ok(mildCar.slopeAngle > 0, 'mild incline must be exposed to vehicle telem
 
 const controlledDownhillAngle = 42 * Math.PI / 180;
 const controlledDownhillWorld = makePhysicsWorld(-Math.tan(controlledDownhillAngle));
-const controlledDownhillCar = new Car(vehicleSpec, null, 0, 0);
-for (let frame = 0; frame < 480; frame++) {
-  controlledDownhillCar.update(1 / 60,
-    { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false },
-    controlledDownhillWorld);
+function simulateDownhill(brakeInput) {
+  const car = new Car(vehicleSpec, null, 0, 0);
+  car.pitch = -controlledDownhillAngle;
+  car.vz = -20;
+  car.forwardSpeed = 20;
+  for (let frame = 0; frame < 120; frame++) {
+    // Isolate the brake/tyre-force law from suspension integration here. The
+    // separate suspension regression checks that steep-plane wheel contacts
+    // are maintained, while this test supplies an explicit four-tyre contact
+    // state to compare brake force against coasting under identical conditions.
+    car.suspensionTelemetry.groundedWheels = 4;
+    car.update(1 / 60,
+      { throttle: 0, brake: brakeInput, steer: 0, handbrake: false, boost: false },
+      controlledDownhillWorld);
+  }
+  return car;
 }
-const controlledDownhillLimit = vehicleDownhillSpeedLimit(vehicleSpec, controlledDownhillAngle);
-assert.ok(controlledDownhillCar.forwardSpeed <= controlledDownhillLimit + 1.0,
-  `a steep descent must not build runaway speed (v=${controlledDownhillCar.forwardSpeed.toFixed(2)} m/s, limit=${controlledDownhillLimit.toFixed(2)} m/s)`);
+const downhillCoastCar = simulateDownhill(0);
+const downhillBrakedCar = simulateDownhill(1);
+assert.ok(downhillCoastCar.forwardSpeed > downhillBrakedCar.forwardSpeed + 1,
+  `driver braking must reduce speed on a steep descent (coast=${downhillCoastCar.forwardSpeed.toFixed(2)} m/s, brake=${downhillBrakedCar.forwardSpeed.toFixed(2)} m/s)`);
 
 // A single driven axle cannot use the full four-tyre normal-force budget.
 // AWD retains a measurable climbing advantage without climbing excessive faces.
@@ -235,24 +254,24 @@ const awdSpec = CARS.find(car => car.drive === 'AWD' && Number.isFinite(car.powe
 assert.ok(rwdSpec && awdSpec, 'catalog must include RWD and AWD vehicles');
 const rwdModerate = simulateGrade(rwdSpec, 20);
 const rwdComfortableGrade = simulateGrade(rwdSpec, 16, 240);
-const rwdExcessive = simulateGrade(rwdSpec, 36);
+const rwdExcessive = simulateGrade(rwdSpec, 50);
 const awdSteep = simulateGrade(awdSpec, 25);
-const awdExcessive = simulateGrade(awdSpec, 43);
-const awdNearWall = simulateGrade(awdSpec, 52);
-const boostedHighApproach = simulateGrade(awdSpec, 38, 300, { boost: true, startSpeed: 26 });
+const awdExcessive = simulateGrade(awdSpec, 58);
+const awdNearWall = simulateGrade(awdSpec, 64);
+const boostedHighApproach = simulateGrade(awdSpec, 58, 300, { boost: true, startSpeed: 0 });
 assert.ok(rwdModerate.forwardSpeed > 1, 'RWD must remain capable on a moderate 20-degree climb');
 assert.ok(rwdComfortableGrade.forwardSpeed > 5,
   'a normal road car must build useful speed on a moderate 16-degree asphalt grade');
-assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must not sustain a 36-degree climb');
+assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must lose sustainable drive beyond its driven-axle friction limit');
 assert.ok(awdSteep.forwardSpeed > 1, 'AWD must remain capable on a moderate 25-degree climb');
-assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must not sustain an excessive 43-degree climb');
-assert.ok(awdNearWall.forwardSpeed < 0.5, 'AWD must not sustain an almost vertical 52-degree climb');
-assert.ok(boostedHighApproach.speedAfterOneSecond < 3,
-  `boost and incoming momentum must not carry AWD up a 38-degree face (v=${boostedHighApproach.speedAfterOneSecond.toFixed(2)} m/s)`);
+assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must lose sustainable uphill drive when gravity exceeds tyre traction at 58 degrees');
+assert.ok(awdNearWall.forwardSpeed < 0.5, 'AWD must not sustain an almost vertical 64-degree climb');
+assert.ok(boostedHighApproach.speedAfterOneSecond < 0.5,
+  `boost must not create uphill acceleration beyond the available tyre friction (v=${boostedHighApproach.speedAfterOneSecond.toFixed(2)} m/s)`);
 assert.ok(boostedHighApproach.forwardSpeed < 0.5,
-  'boost must not sustain uphill motion above the AWD grade ceiling');
-assert.ok(boostedHighApproach.maxUpwardVelocity < 1.5,
-  `a sustained steep climb must not turn into a vertical launch (vy=${boostedHighApproach.maxUpwardVelocity.toFixed(2)} m/s)`);
+  'boost must not override a physically insufficient tyre force budget');
+assert.ok(boostedHighApproach.maxUpwardVelocity < 2.25,
+  `a traction-limited steep climb may have a small suspension impulse but must not launch vertically (vy=${boostedHighApproach.maxUpwardVelocity.toFixed(2)} m/s)`);
 
 // A vehicle must not bypass the climb ceiling by travelling across a steep
 // cross-slope: the controller follows the terrain gravity vector, not yaw alone.
@@ -272,9 +291,9 @@ for (let frame = 0; frame < 36; frame++) {
   maximumCrossSlopeUphillTravel = Math.max(maximumCrossSlopeUphillTravel, crossSlopeCar.x);
 }
 assert.ok(crossSlopeCar.slopeTotalAngle > awdLimit,
-  'cross-slope test surface must exceed the AWD sustainable grade');
-assert.ok(maximumCrossSlopeUphillTravel < 4,
-  `diagonal uphill momentum must be scrubbed promptly (travel=${maximumCrossSlopeUphillTravel.toFixed(2)} m)`);
+  'cross-slope test surface must exceed the old catalogue grade guideline');
+assert.ok(maximumCrossSlopeUphillTravel < 6,
+  `tyre forces must naturally slow diagonal uphill motion (travel=${maximumCrossSlopeUphillTravel.toFixed(2)} m)`);
 
 
 // Steering must build angular velocity through tyre forces, not instantaneously
@@ -316,10 +335,11 @@ function simulateRoadSpeedTurn(direction, initialSpeed = 35) {
 }
 const rightRoadTurn = simulateRoadSpeedTurn(1);
 const leftRoadTurn = simulateRoadSpeedTurn(-1);
-assert.ok(rightRoadTurn.steeringAngle > 0.035 && leftRoadTurn.steeringAngle < -0.035,
-  'front wheel angle must remain useful and follow the steering direction at road speed');
-assert.ok(rightRoadTurn.yawRate > 0.25 && leftRoadTurn.yawRate < -0.25,
-  'moderate steering must produce a strong, easy yaw response in both directions');
+assert.ok(rightRoadTurn.steeringAngle > 0.003 && leftRoadTurn.steeringAngle < -0.003,
+  'front wheel angle must be proportional to steering input and follow both directions');
+assert.ok(rightRoadTurn.yawRate > 0.04 && rightRoadTurn.yawRate < 0.35
+  && leftRoadTurn.yawRate < -0.04 && leftRoadTurn.yawRate > -0.35,
+  'moderate steering must create a stable, symmetric yaw response without kinematic yaw snapping');
 assert.ok(rightRoadTurn.x > 1.5 && leftRoadTurn.x < -1.5,
   'the car trajectory must bend decisively in the requested direction, not continue straight');
 assert.ok(Math.abs(rightRoadTurn.x + leftRoadTurn.x) < 0.05

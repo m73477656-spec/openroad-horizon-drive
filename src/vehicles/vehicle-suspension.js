@@ -136,9 +136,21 @@ function sampleWheelContactFrame(car, world, setup = {}) {
   const longitudinalGrade = (front - rear) / Math.max(0.5, longitudinalSpan);
   const lateralGrade = (right - left) / Math.max(0.5, lateralSpan);
   const normalY = 1 / Math.sqrt(1 + longitudinalGrade * longitudinalGrade + lateralGrade * lateralGrade);
-  const localVerticalY = rotateVehicleVector(0, 1, 0, yaw, pitch, roll)[1];
-  const localVerticalZ = rotateVehicleVector(0, 0, 1, yaw, pitch, roll)[1];
-  const radialSupport = Math.max(0.2, Math.hypot(localVerticalY, localVerticalZ));
+  // A tyre radius is measured normal to the road plane, not vertically.
+  // On a slope, the wheel centre therefore needs a larger vertical offset:
+  // r / n_y. The wheel's axle direction reduces the effective radius when the
+  // terrain normal has a component along the axle (cross-slope / body roll).
+  const forwardNormalX = Math.sin(yaw);
+  const forwardNormalZ = -Math.cos(yaw);
+  const rightNormalX = Math.cos(yaw);
+  const rightNormalZ = Math.sin(yaw);
+  const gradeLength = 1 / normalY;
+  const surfaceNormalX = -(forwardNormalX * longitudinalGrade + rightNormalX * lateralGrade) / gradeLength;
+  const surfaceNormalZ = -(forwardNormalZ * longitudinalGrade + rightNormalZ * lateralGrade) / gradeLength;
+  const axle = rotateVehicleVector(1, 0, 0, yaw, pitch, roll);
+  const normalAlongAxle = surfaceNormalX * axle[0] + normalY * axle[1] + surfaceNormalZ * axle[2];
+  const radialProjection = Math.sqrt(Math.max(0.04, 1 - normalAlongAxle * normalAlongAxle));
+  const radialSupport = Math.max(0.2, Math.min(2.5, radialProjection / normalY));
   return { radius, yaw, pitch, roll, upY, normalY, radialSupport, groundHeights, wheelOffsets, longitudinalGrade, lateralGrade };
 }
 

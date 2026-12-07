@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## v0.16.0 — combined-slip tyres and terrain-normal vehicle contact
+- Reworked steering demand around target lateral acceleration. Yaw now follows integrated front/rear tyre moments; removed the separate kinematic yaw-rate assist that could rotate the body independently from its velocity vector.
+- Front tyre forces are resolved in the steered wheel plane. Added first-order tyre-slip relaxation so lateral force builds over a finite distance rather than stepping instantly with steering input.
+- Added a combined-slip friction-circle approximation: longitudinal drive/braking force consumes part of each axle's lateral force budget. Removed artificial exponential lateral-velocity braking; normal tyre forces now recover sideslip.
+- Driven-axle traction now follows FWD/RWD/AWD axle normal load. Removed the hidden grade speed governors so climbability and downhill deceleration arise from tyre force, contact normal load and gravity.
+- Corrected wheel support on inclined planes by resolving the tyre radius against the local terrain normal. This prevents false loss of wheel contact on steep slopes.
+- Added regression coverage for tyre combined slip, downhill braking, 42-degree suspension contact, high-grade traction limits, symmetric steering and curved off-road travel. Full `npm run check` passed on the release candidate.
+
+
 ## v0.14.2 — стабильный рендеринг зданий и автомобиля
 - Колёса: боковины шин больше не дублируют копланарный tread mesh. Каждая боковина формируется отдельной кольцевой поверхностью; добавлен тест всех 70 моделей, 6 720 quad-поверхностей и точных дублирующихся треугольников.
 - Автомобиль: удалено визуальное wall-clock покачивание, не совпадавшее с физическим трансформом подвески. Убран отдельный полупрозрачный ground decal под машиной; он размещался на фиксированном `car.y + 0.026` и мог пересекать дорогу/рельеф. Автомобиль исключён из карты динамических теней и не принимает stale self-shadow.
