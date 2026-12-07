@@ -1,7 +1,7 @@
 import { MeshBuilder } from '../rendering/mesh.js';
 import { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } from '../core/math.js';
 import { modelMatrix } from '../rendering/renderer.js';
-import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution } from './slope-physics.js';
+import { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope } from './slope-physics.js';
 import { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
 import { buildVehicleDetailMesh } from './vehicle-geometry.js';
 
@@ -384,6 +384,10 @@ export class Car {
     const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
     const boost=!!input.boost&&this.nitro>0&&throttle>.3;
     this.boosting=boost;
+    const driveDirection=throttle>0?1:(brake>0&&fwd<=.35?-1:(fwd<-.35?-1:1));
+    const uphillAngle=Math.max(0,slope.angle*driveDirection);
+    const climbEnvelope=vehicleUphillEnvelope(this.spec,uphillAngle);
+    const driveSlope=driveDirection===1?slope:{...slope,grade:-slope.grade};
     const massFactor=1500/this.spec.mass;
     const driveTraction=clamp(.58+grip*.48,.62,1.08);
     const engineAcceleration=(5.4+this.spec.power/105)*massFactor*driveTraction*(1+(boost?.42:0)*this.spec.boost);
@@ -399,23 +403,23 @@ export class Car {
     // roads. This small reserve fades completely before a steep climb, where
     // real axle normal load and drivetrain layout set the traction ceiling.
     const flatRoadDriveReserve=1.25-.25*slopeBlend;
-    let axleLoads=vehicleAxleLoadDistribution(this.spec,slope,engineAcceleration*throttle-20.5*brake+longitudinalGravity);
+    let axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,(engineAcceleration*throttle-20.5*brake+longitudinalGravity)*driveDirection);
     let drivenLoadShare=1+(axleLoads.drivenShare-1)*slopeBlend;
-    let driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction;
+    let driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction*climbEnvelope.driveFactor;
     let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     // Iterate once or twice because acceleration itself transfers load between
     // axles. Using the net acceleration (engine minus gravity/braking) prevents
     // an uphill rear-axle load estimate from inventing extra climbing grip.
     for(let iteration=0;iteration<3;iteration++){
       const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brake+longitudinalGravity;
-      axleLoads=vehicleAxleLoadDistribution(this.spec,slope,netAcceleration);
+      axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,netAcceleration*driveDirection);
       drivenLoadShare=1+(axleLoads.drivenShare-1)*slopeBlend;
-      driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction;
+      driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction*climbEnvelope.driveFactor;
       driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     }
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
-    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;
+    this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=climbEnvelope.driveFactor;
     this.surface=surfaceInfo.type;
     // S is a brake while moving forward and becomes reverse drive below walking speed.
     // W first brakes a reversing car to zero, then engages forward drive.
@@ -429,6 +433,19 @@ export class Car {
       fwd*=Math.exp(-10*dt);
     }
     if(Math.abs(fwd)<.10&&throttle===0&&brake===0)fwd=0;
+
+    // A tyre/drivetrain-limited hill controller prevents stored momentum or
+    // nitro from carrying a road car over a grade its tyres cannot sustain.
+    // Above the grade ceiling, engine force fades to zero and uphill speed is
+    // actively scrubbed before the chassis reaches a sharp crest.
+    if(Number.isFinite(climbEnvelope.maxUphillSpeed)){
+      const directedSpeed=fwd*driveDirection;
+      if(directedSpeed>climbEnvelope.maxUphillSpeed){
+        const excess=clamp(climbEnvelope.excessAngle/(12*Math.PI/180),0,1);
+        const gradeBraking=14+18*excess;
+        fwd-=driveDirection*Math.min(directedSpeed-climbEnvelope.maxUphillSpeed,gradeBraking*dt);
+      }
+    }
 
     // Ground gravity is tangent to the sampled surface only while tyres are in
     // contact. Once airborne, world gravity acts vertically in the suspension
