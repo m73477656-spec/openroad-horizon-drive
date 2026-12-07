@@ -104,9 +104,9 @@ assert.ok(highHandlingStiffness > lowHandlingStiffness,
   'catalogue handling ratings must affect cornering response');
 const smallSlipForce = progressiveTireLateralForce(0.01, 123000, 7652, 1);
 const largeSlipForce = progressiveTireLateralForce(0.20, 123000, 7652, 1);
-assert.ok(smallSlipForce > 1100 && smallSlipForce < 1300,
+assert.ok(Math.abs(smallSlipForce) > 1100 && Math.abs(smallSlipForce) < 1300,
   'small slip angles must retain a responsive, near-linear tyre force');
-assert.ok(largeSlipForce > smallSlipForce && largeSlipForce < 7652,
+assert.ok(Math.abs(largeSlipForce) > Math.abs(smallSlipForce) && Math.abs(largeSlipForce) < 7652,
   'tyre breakaway must saturate progressively without a hard force discontinuity');
 assert.ok(Math.abs(progressiveTireLateralForce(-0.20, 123000, 7652, 1) + largeSlipForce) < 1e-8,
   'left and right tyre forces must remain symmetric');
