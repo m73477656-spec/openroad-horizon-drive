@@ -265,15 +265,22 @@ function wheelGroundContactPoints(car) {
   const localVerticalZ = rotateVehicleVector(0, 0, 1, yaw, pitch, roll)[1];
   const radialSupport = Math.max(0.2, Math.hypot(localVerticalY, localVerticalZ));
   const compression = Array.isArray(car?.wheelCompression) ? car.wheelCompression : [0,0,0,0];
-  return VEHICLE_WHEEL_MOUNTS.map((mount, index) => {
-    const wheelCenterY = radius + 0.015 + Math.max(-MAX_DROOP_TRAVEL, Math.min(MAX_BUMP_TRAVEL, finite(compression[index])));
+  const contacts = [];
+  for (let index = 0; index < VEHICLE_WHEEL_MOUNTS.length; index++) {
+    // In normal travel the spring force supports the tyre. A rigid ground
+    // projection is reserved for a suspension that has reached its bump stop;
+    // otherwise the solver would bypass the spring and hold the chassis up.
+    if (finite(compression[index]) < MAX_BUMP_TRAVEL - 0.001) continue;
+    const mount = VEHICLE_WHEEL_MOUNTS[index];
+    const wheelCenterY = radius + 0.015 + MAX_BUMP_TRAVEL;
     // Find the lowest point on the tyre circle in the world vertical direction.
-    return {
+    contacts.push({
       x: mount.x,
       y: wheelCenterY - radius * localVerticalY / radialSupport,
       z: mount.z - radius * localVerticalZ / radialSupport
-    };
-  });
+    });
+  }
+  return contacts;
 }
 
 export function resolveChassisTerrainContacts(car, world, dt, probes = car?._chassisGroundPoints || []) {
