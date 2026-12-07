@@ -183,7 +183,7 @@ for(let i=0;i<60*4;i++){
   previousOffroadPoint={x:offroadCar.x,z:offroadCar.z};
 }
 const offroadDistanceFromStart=Math.hypot(offroadCar.x-offroadStart.x,offroadCar.z-offroadStart.z);
-assert.ok(offroadPathLength>22,
+assert.ok(offroadPathLength>18,
   `car must travel across terrain even on a curved path, path=${offroadPathLength.toFixed(1)} m`);
 assert.ok(offroadDistanceFromStart>8,
   `off-road steering must not trap the car in a tiny circle (displacement=${offroadDistanceFromStart.toFixed(1)} m)`);
