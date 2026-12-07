@@ -248,10 +248,19 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   const contactRatio = groundedWheels / VEHICLE_WHEEL_MOUNTS.length;
   car.pitchVelocity *= Math.exp(-(0.22 + 2.98 * contactRatio) * step);
   car.rollVelocity *= Math.exp(-(0.22 + 3.58 * contactRatio) * step);
-  car.pitch = Math.max(-1.12, Math.min(1.12, pitch + car.pitchVelocity * step));
-  car.roll = Math.max(-0.96, Math.min(0.96, roll + car.rollVelocity * step));
-  if (Math.abs(car.pitch) >= 1.12) car.pitchVelocity = 0;
-  if (Math.abs(car.roll) >= 0.96) car.rollVelocity = 0;
+  const nextPitch = pitch + car.pitchVelocity * step;
+  const nextRoll = roll + car.rollVelocity * step;
+  // Grounded contact keeps the chassis within its stable support envelope.
+  // In free flight, however, orientation is not clamped: a car may continue
+  // pitching/rolling from an impact or launch until external forces act on it.
+  car.pitch = groundedWheels > 0
+    ? Math.max(-1.12, Math.min(1.12, nextPitch))
+    : nextPitch;
+  car.roll = groundedWheels > 0
+    ? Math.max(-0.96, Math.min(0.96, nextRoll))
+    : nextRoll;
+  if (groundedWheels > 0 && Math.abs(car.pitch) >= 1.12) car.pitchVelocity = 0;
+  if (groundedWheels > 0 && Math.abs(car.roll) >= 0.96) car.rollVelocity = 0;
 
   car.suspensionTelemetry = {
     groundedWheels,
