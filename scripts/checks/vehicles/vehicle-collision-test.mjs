@@ -31,15 +31,15 @@ const glancingContact=vehicleFootprintContact(glancingA,{x:0,z:0,y:0,yaw:0},glan
 assert.ok(glancingContact,'offset vehicle footprints must produce a corner contact');
 const tangent=[-glancingContact.normal[1],glancingContact.normal[0]];
 const tangentBefore=(glancingB.vx-glancingA.vx)*tangent[0]+(glancingB.vz-glancingA.vz)*tangent[1];
+const ra=glancingContact.shapeA.halfWidth,rb=glancingContact.shapeB.halfWidth;
+const px=(0+glancingContact.normal[0]*ra+1.7-glancingContact.normal[0]*rb)*.5;
+const pz=(0+glancingContact.normal[1]*ra-2.8-glancingContact.normal[1]*rb)*.5;
+const rA=[px,pz],rB=[px-1.7,pz+2.8];
 const glancingSystem=new VehicleCollisionSystem();
 const glancingStats=glancingSystem.resolve([glancingA,glancingB],1/60);
 assert.equal(glancingStats.contacts,1,'glancing impact must be resolved');
 assert.ok(Math.abs(glancingA.collisionYawRate)>0.05&&Math.abs(glancingB.collisionYawRate)>0.05,
   'off-centre contact must apply angular impulse to both vehicles');
-const ra=glancingContact.shapeA.halfWidth,rb=glancingContact.shapeB.halfWidth;
-const px=(0+glancingContact.normal[0]*ra+1.7-glancingContact.normal[0]*rb)*.5;
-const pz=(0+glancingContact.normal[1]*ra-2.8-glancingContact.normal[1]*rb)*.5;
-const rA=[px-glancingA.x,pz-glancingA.z],rB=[px-glancingB.x,pz-glancingB.z];
 const pointA=[glancingA.vx+glancingA.collisionYawRate*rA[1],glancingA.vz-glancingA.collisionYawRate*rA[0]];
 const pointB=[glancingB.vx+glancingB.collisionYawRate*rB[1],glancingB.vz-glancingB.collisionYawRate*rB[0]];
 const tangentAfter=(pointB[0]-pointA[0])*tangent[0]+(pointB[1]-pointA[1])*tangent[1];
