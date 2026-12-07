@@ -2584,6 +2584,10 @@ class Car {
   }
   update(dt,input,world,frameEnvironment=null){
     dt=Math.min(dt,.04);
+    // Resolve the initial tyre-contact state before applying drive or steering.
+    // The constructor's default four-wheel support is only a placeholder; on
+    // the first frame an airborne spawn must not receive fictitious tyre force.
+    if(!this._suspensionInitialized)refreshWheelSuspensionVisuals(this,world,this.suspensionSetup);
     const f0=[Math.sin(this.yaw),-Math.cos(this.yaw)],r0=[Math.cos(this.yaw),Math.sin(this.yaw)];
     let fwd=this.vx*f0[0]+this.vz*f0[1],side=this.vx*r0[0]+this.vz*r0[1];
     const speed=Math.abs(fwd);
