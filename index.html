@@ -2602,7 +2602,8 @@ class Car {
     const groundedFraction=groundedWheels/4;
 
     const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
-    const boost=!!input.boost&&this.nitro>0&&throttle>.3;
+    const brakeDemand=handbrake?1:brake;
+    const boost=!!input.boost&&!handbrake&&this.nitro>0&&throttle>.3;
     this.boosting=boost;
     // Compute steering demand before engine force so the driven axle cannot
     // consume the entire friction budget and leave zero lateral grip.
@@ -2622,7 +2623,7 @@ class Car {
     // grip from an undriven axle.
     const tireTraction=availableLongitudinalTraction(slope,grip)*groundedFraction;
     let axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,
-      (engineAcceleration*throttle-20.5*brake+slope.gravityAcceleration*groundedFraction)*driveDirection);
+      (engineAcceleration*throttle-20.5*brakeDemand+slope.gravityAcceleration*groundedFraction)*driveDirection);
     const brakeFrontShare=clamp(axleLoads.frontShare+0.06,0.48,0.72);
     const brakeFrontCapacity=this.spec.mass*slope.normalAcceleration*grip*axleLoads.frontShare*groundedFraction/brakeFrontShare;
     const brakeRearCapacity=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction/(1-brakeFrontShare);
@@ -2653,7 +2654,7 @@ class Car {
     // Recompute axle loads from net acceleration so weight transfer and the
     // remaining combined-slip budget agree with the actual steering demand.
     for(let iteration=0;iteration<3;iteration++){
-      const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brake+longitudinalGravity;
+      const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brakeDemand+longitudinalGravity;
       axleLoads=vehicleAxleLoadDistribution(this.spec,driveSlope,netAcceleration*driveDirection);
       driveTractionLimit=driveBudgetForLoads(axleLoads);
       driveAcceleration=Math.min(engineAcceleration,driveTractionLimit)*climbEnvelope.driveFactor;
@@ -2666,15 +2667,15 @@ class Car {
     // S is a brake while moving forward and becomes reverse drive below walking speed.
     // W first brakes a reversing car to zero, then engages forward drive.
     const speedBeforeDriverForce=fwd;
-    if(throttle>0&&brake===0){
+    if(handbrake){
+      if(fwd>.35)fwd-=Math.min(fwd,brakeDeceleration*dt);
+      else if(fwd<-.35)fwd+=Math.min(-fwd,brakeDeceleration*dt);
+    }else if(throttle>0&&brake===0){
       if(fwd<-.35)fwd+=Math.min(-fwd,driveAcceleration*throttle*dt);
       else fwd+=driveAcceleration*throttle*dt;
     }else if(brake>0&&throttle===0){
       if(fwd>.35)fwd-=Math.min(fwd,brakeDeceleration*brake*dt);
       else fwd-=driveAcceleration*.43*brake*dt;
-    }else if(handbrake&&throttle===0){
-      if(fwd>.35)fwd-=Math.min(fwd,brakeDeceleration*dt);
-      else if(fwd<-.35)fwd+=Math.min(-fwd,brakeDeceleration*dt);
     }else if(throttle>0&&brake>0){
       fwd*=Math.exp(-10*dt);
     }
@@ -2719,7 +2720,7 @@ class Car {
     // Allocate longitudinal tyre force to the axle that actually supplies it.
     // Braking is load-proportional with a mild front bias; power follows FWD,
     // RWD or the live normal-load split for AWD.
-    const brakeInput=(brake>0||handbrake)&&throttle===0&&Math.abs(speedBeforeDriverForce)>0.35;
+    const brakeInput=(brake>0&&throttle===0||handbrake)&&Math.abs(speedBeforeDriverForce)>0.35;
     let frontLongitudinalShare;
     if(brakeInput){
       frontLongitudinalShare=clamp(axleLoads.frontShare+0.06,0.48,0.72);
