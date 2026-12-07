@@ -41,7 +41,7 @@ function makeFactories(modules){
     const exports=[...source.matchAll(/^export\s+(?:const|class|function)\s+([A-Za-z_$][\w$]*)/gm)].map(m=>m[1]);
     source=source.replace(/^import\s+\{([^}]+)\}\s+from\s+['"]([^'"]+)['"];?\s*$/gm,(_,names,specifier)=>{
       const resolved=path.posix.normalize(path.posix.join(path.posix.dirname(id),specifier));
-      return `const { ${names.trim()} } = __require(${JSON.stringify(resolved)});`;
+      return `const { ${names.trim().replace(/\s+as\s+/g, ': ')} } = __require(${JSON.stringify(resolved)});`;
     });
     if(/^import\s/m.test(source))throw new Error(`Unsupported import syntax in ${id}`);
     source=source.replace(/^export\s+(?=(?:const|class|function)\s)/gm,'').replace(/\s+$/,'');
