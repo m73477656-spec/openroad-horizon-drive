@@ -10,6 +10,7 @@ const BUMP_STOP_RATE = 105000;
 const DROOP_STOP_RATE = 52000;
 const DROOP_STOP_MAX_FACTOR = 1.6;
 const CONTACT_SKIN = 0.018;
+const WHEEL_CONTACT_SKIN = 0.002;
 
 export const VEHICLE_WHEEL_MOUNTS = Object.freeze([
   Object.freeze({ x: -TRACK_HALF, z: WHEELBASE_HALF, label: 'rear-left' }),
@@ -303,7 +304,7 @@ export function resolveChassisTerrainContacts(car, world, dt, probes = car?._cha
       const transformed = transformVehiclePoint(car, point);
       const ground = sample(transformed.x, transformed.z, finite(car.yaw));
       if (!Number.isFinite(ground)) continue;
-      const penetration = ground + CONTACT_SKIN - transformed.y;
+      const penetration = ground + (isWheel ? WHEEL_CONTACT_SKIN : CONTACT_SKIN) - transformed.y;
       if (penetration <= 0.002) continue;
       iterationContacts++;
       contacts++;
@@ -347,11 +348,15 @@ export function resolveChassisTerrainContacts(car, world, dt, probes = car?._cha
   }
 
   // Measure the remaining overlap after the final correction pass.
-  for (const point of [...probes, ...wheelGroundContactPoints(car)]) {
+  const finalWheelPoints = wheelGroundContactPoints(car);
+  const finalContactPoints = [...probes, ...finalWheelPoints];
+  for (let pointIndex = 0; pointIndex < finalContactPoints.length; pointIndex++) {
+    const point = finalContactPoints[pointIndex];
+    const isWheel = pointIndex >= probes.length;
     const transformed = transformVehiclePoint(car, point);
     const ground = sample(transformed.x, transformed.z, finite(car.yaw));
     if (Number.isFinite(ground)) {
-      residualPenetration = Math.max(residualPenetration, ground + CONTACT_SKIN - transformed.y);
+      residualPenetration = Math.max(residualPenetration, ground + (isWheel ? WHEEL_CONTACT_SKIN : CONTACT_SKIN) - transformed.y);
     }
   }
   car.chassisContactStats = {
