@@ -388,7 +388,7 @@ export class Car {
     const groundedWheels=clamp(Number(this.suspensionTelemetry?.groundedWheels??4),0,4);
     const groundedFraction=groundedWheels/4;
 
-    const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
+    const handbrake=!!input.handbrake,throttle=clamp(input.throttle||0,0,1)*(handbrake?0:1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1);
     const brakeDemand=handbrake?1:brake;
     const boost=!!input.boost&&!handbrake&&this.nitro>0&&throttle>.3;
     this.boosting=boost;
