@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   createChassisGroundProbePoints,
+  refreshWheelSuspensionVisuals,
   resolveChassisTerrainContacts,
   stepFourWheelSuspension,
   transformVehiclePoint,
@@ -34,6 +35,7 @@ function advanceSuspension(car, world, frames = 180, dt = 1 / 60) {
   for (let frame = 0; frame < frames; frame++) {
     stepFourWheelSuspension(car, world, dt, car.suspensionSetup);
     resolveChassisTerrainContacts(car, world, dt, car._chassisGroundPoints);
+    refreshWheelSuspensionVisuals(car, world, car.suspensionSetup);
   }
   return car;
 }
@@ -74,6 +76,7 @@ assert.ok(firstBumpCompression[1] > firstBumpCompression[0] + 0.05,
 assert.ok(bumpCar.rollVelocity > 0.01,
   `an upward force at the right side must initially rotate the chassis in the right-up direction (rollVelocity=${bumpCar.rollVelocity.toFixed(5)}, compression=${firstBumpCompression.map(value=>value.toFixed(3)).join('/')})`);
 resolveChassisTerrainContacts(bumpCar, bumpWorld, 1 / 60, bumpCar._chassisGroundPoints);
+refreshWheelSuspensionVisuals(bumpCar, bumpWorld, bumpCar.suspensionSetup);
 advanceSuspension(bumpCar, bumpWorld, 90);
 assert.ok(Number.isFinite(bumpCar.roll) && Math.abs(bumpCar.roll) < 0.96,
   'one-wheel bump response must remain finite and within the chassis roll limit');
