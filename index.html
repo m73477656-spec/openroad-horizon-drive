@@ -2216,7 +2216,7 @@ __factories["src/vehicles/car.js"] = function(module, exports, __require) {
 const { MeshBuilder } = __require("src/rendering/mesh.js");
 const { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } = __require("src/core/math.js");
 const { modelMatrix } = __require("src/rendering/renderer.js");
-const { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope } = __require("src/vehicles/slope-physics.js");
+const { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution, vehicleUphillEnvelope, vehicleSteeringAngle, vehicleCorneringStiffness, progressiveTireLateralForce } = __require("src/vehicles/slope-physics.js");
 const { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } = __require("src/vehicles/vehicle-suspension.js");
 const { buildVehicleDetailMesh } = __require("src/vehicles/vehicle-geometry.js");
 function hexColor(hex) {
@@ -2574,7 +2574,7 @@ class Car {
     this._chassisGroundPoints=createChassisGroundProbePoints(this.suspensionSetup);
     this.suspensionTelemetry={groundedWheels:4,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
     this.chassisContactStats={contacts:0,maxPenetration:0,residualPenetration:0};
-    this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
+    this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;this.effectiveGrip=0;this.steeringAngle=0;this.frontSlipAngle=0;this.rearSlipAngle=0;this.frontLateralForce=0;this.rearLateralForce=0;
     this._parkedWheelMatrices=new Array(4);this._parkedWheelMatrixKeys=new Array(4).fill('');
   }
   reset(world) {
@@ -2590,7 +2590,9 @@ class Car {
     const sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
     const surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
     const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1;
-    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/9.7),.22,1.05);
+    // Tune dry-road friction to the full car catalogue instead of capping almost
+    // every road car near 0.9g. Rain and snow still scale the surface coefficient.
+    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/8.4),.28,1.22);
     const slope=sampleVehicleSlope(world,this.x,this.z,this.yaw);
     const groundedWheels=clamp(Number(this.suspensionTelemetry?.groundedWheels??4),0,4);
     const groundedFraction=groundedWheels/4;
@@ -2631,6 +2633,7 @@ class Car {
       driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction*climbEnvelope.driveFactor;
       driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     }
+    this.effectiveGrip=grip;
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
     this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;this.maximumClimbAngle=climbEnvelope.maximumAngle;this.slopeDriveFactor=climbEnvelope.driveFactor;
@@ -2680,19 +2683,22 @@ class Car {
     this.steer=damp(this.steer,steer,10,dt);
     const wheelBase=2.72,frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
     const tyreSpeed=Math.abs(fwd),speedFactor=clamp(tyreSpeed/2.5,0,1);
-    const steeringAngle=this.steer*lerp(.43,.062,clamp(tyreSpeed/58,0,1));
+    const steeringAngle=vehicleSteeringAngle(this.steer,tyreSpeed,grip,slope.normalAcceleration,wheelBase);
+    this.steeringAngle=steeringAngle;
     const travelSign=fwd<-.2?-1:1;
     let yawVelocity=clamp((Number.isFinite(this.yawRate)?this.yawRate:0)+(Number.isFinite(this.collisionYawRate)?this.collisionYawRate:0),-1.8,1.8);
     this.collisionYawRate=0;
     const speedForSlip=Math.max(1.5,tyreSpeed);
     const frontSlip=Math.atan2(side+frontArm*yawVelocity,speedForSlip)-steeringAngle;
     const rearSlip=Math.atan2(side-rearArm*yawVelocity,speedForSlip);
-    const corneringStiffness=this.spec.mass*52*speedFactor;
+    const corneringStiffness=vehicleCorneringStiffness(this.spec,speedFactor);
     const rearGripScale=handbrake?.34:1;
     const frontForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.frontShare*groundedFraction;
     const rearForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction*rearGripScale;
-    const frontLateralForce=clamp(-corneringStiffness*axleLoads.frontShare*frontSlip*travelSign,-frontForceLimit,frontForceLimit);
-    const rearLateralForce=clamp(-corneringStiffness*axleLoads.rearShare*rearSlip*travelSign,-rearForceLimit,rearForceLimit);
+    const frontLateralForce=progressiveTireLateralForce(frontSlip,corneringStiffness*axleLoads.frontShare,frontForceLimit,travelSign);
+    const rearLateralForce=progressiveTireLateralForce(rearSlip,corneringStiffness*axleLoads.rearShare,rearForceLimit*rearGripScale,travelSign);
+    this.frontSlipAngle=frontSlip;this.rearSlipAngle=rearSlip;
+    this.frontLateralForce=frontLateralForce;this.rearLateralForce=rearLateralForce;
     side+=(frontLateralForce+rearLateralForce)/this.spec.mass*dt;
     side+=slope.lateralGravityAcceleration*groundedFraction*dt;
     if(handbrake&&tyreSpeed>7){side+=this.steer*tyreSpeed*.075*dt;fwd*=1-.045*dt;}
@@ -2707,9 +2713,6 @@ class Car {
     this.yawRate=yawVelocity;
     const f=[Math.sin(this.yaw),-Math.cos(this.yaw)],r=[Math.cos(this.yaw),Math.sin(this.yaw)];
     fwd=velocityX*f[0]+velocityZ*f[1];side=velocityX*r[0]+velocityZ*r[1];
-    this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
-    this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
-    this.vx=f[0]*fwd+r[0]*side;this.vz=f[1]*fwd+r[1]*side;
     const slipAngle=Math.atan2(side,Math.max(1,Math.abs(fwd)));
     this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
     this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
@@ -2916,6 +2919,40 @@ function clamp(value, min, max) {
 const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
 const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
+/** Speed-sensitive wheel angle: at road speed a full steering input must not
+ * ask a tyre for several times its available lateral acceleration. */
+function vehicleSteeringAngle(input, speed, grip, normalAcceleration = GRAVITY, wheelbase = VEHICLE_WHEELBASE) {
+  const steer = Number.isFinite(input) ? clamp(input, -1, 1) : 0;
+  const velocity = Number.isFinite(speed) ? Math.max(0, Math.abs(speed)) : 0;
+  const mu = Number.isFinite(grip) ? Math.max(0, grip) : 0;
+  const normal = Number.isFinite(normalAcceleration) ? Math.max(0, normalAcceleration) : GRAVITY;
+  const base = Number.isFinite(wheelbase) ? Math.max(1.5, wheelbase) : VEHICLE_WHEELBASE;
+  const lateralLimit = mu * normal;
+  const speedSquared = Math.max(4, velocity * velocity);
+  const maximumWheelAngle = clamp(Math.atan(base * lateralLimit * 1.28 / speedSquared), 0.006, 0.55);
+  return steer * maximumWheelAngle;
+}
+
+/** Cornering stiffness scales with vehicle mass and the catalogue handling stat. */
+function vehicleCorneringStiffness(spec = {}, speedFactor = 1) {
+  const mass = Number.isFinite(spec?.mass) ? Math.max(500, spec.mass) : 1500;
+  const handling = Number.isFinite(spec?.handling) ? clamp(spec.handling / 8.5, 0.9, 1.18) : 1;
+  const speed = Number.isFinite(speedFactor) ? clamp(speedFactor, 0, 1) : 0;
+  return mass * 82 * handling * speed;
+}
+
+/** Progressive tyre saturation keeps breakaway smooth instead of hard-clipping
+ * the lateral force at the friction limit. The linear slope near zero is 1. */
+function progressiveTireLateralForce(slipAngle, corneringStiffness, forceLimit, travelSign = 1) {
+  const stiffness = Number.isFinite(corneringStiffness) ? Math.max(0, corneringStiffness) : 0;
+  const limit = Number.isFinite(forceLimit) ? Math.max(0, forceLimit) : 0;
+  const slip = Number.isFinite(slipAngle) ? slipAngle : 0;
+  const direction = travelSign < 0 ? -1 : 1;
+  if (limit <= 1e-6 || stiffness <= 0) return 0;
+  const requestedForce = -stiffness * slip * direction;
+  return limit * Math.tanh(requestedForce / limit);
+}
+
 const DEG = Math.PI / 180;
 const CLIMB_LIMITS = Object.freeze({ awd: 28 * DEG, rwd: 23 * DEG, fwd: 21 * DEG, offroad: 32 * DEG });
 
@@ -3052,6 +3089,9 @@ const VEHICLE_SLOPE_CONSTANTS = Object.freeze({
 });
 module.exports.VEHICLE_CONTACT_HALF_LENGTH = VEHICLE_CONTACT_HALF_LENGTH;
 module.exports.VEHICLE_CONTACT_HALF_WIDTH = VEHICLE_CONTACT_HALF_WIDTH;
+module.exports.vehicleSteeringAngle = vehicleSteeringAngle;
+module.exports.vehicleCorneringStiffness = vehicleCorneringStiffness;
+module.exports.progressiveTireLateralForce = progressiveTireLateralForce;
 module.exports.vehicleMaximumClimbAngle = vehicleMaximumClimbAngle;
 module.exports.vehicleUphillEnvelope = vehicleUphillEnvelope;
 module.exports.sampleVehicleSlope = sampleVehicleSlope;
