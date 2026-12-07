@@ -317,7 +317,7 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     car.steeringAngle = steering.center;
     car.wheelSteeringAngles = steering.wheels.slice();
 
-    const reversing = !handbrake && brakeInput > 0.05 && Math.abs(forwardSpeed) < 0.85;
+    const reversing = !handbrake && brakeInput > 0.05 && forwardSpeed < 0.85;
     const engineInput = handbrake ? 0 : (reversing ? brakeInput : throttleInput);
     const serviceBrake = reversing ? 0 : brakeInput;
     const boost = controls.boost === true && !handbrake && engineInput > 0.25 && finite(car.nitro, 100) > 0;
