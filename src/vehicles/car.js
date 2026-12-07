@@ -465,6 +465,13 @@ export class Car {
       else fwd-=driveAcceleration*.43*brake*dt;
     }else if(throttle>0&&brake>0){
       fwd*=Math.exp(-10*dt);
+    }else if(groundedWheels>=2&&Math.abs(fwd)>.001){
+      // Engine and rolling resistance should bring an unpowered car to rest
+      // on level ground instead of preserving momentum almost indefinitely.
+      // Keep this out of the airborne path; terrain gravity is applied below
+      // so downhill coasting still responds naturally to the slope.
+      const coastDeceleration=.65+Math.abs(fwd)*.035;
+      fwd=Math.sign(fwd)*Math.max(0,Math.abs(fwd)-coastDeceleration*dt);
     }
     if(Math.abs(fwd)<.10&&throttle===0&&brake===0)fwd=0;
     const longitudinalInputAcceleration=(fwd-speedBeforeDriverForce)/Math.max(dt,0.001);
