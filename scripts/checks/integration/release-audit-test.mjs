@@ -82,9 +82,9 @@ const carSource=await read(new URL('../../../src/vehicles/car.js',import.meta.ur
 assert.ok(carSource.includes('steerAngle=axle<0?'),'front axle (negative local Z) must receive steering angle');
 assert.ok(carSource.includes("wheelRadius:design==='rally'?.43:.405"),'wheel mounting height must account for tire radius per design');
 assert.ok(carSource.includes('return mul(T, mul(RY, RX))'),'wheel steering must use Y yaw followed by X axle spin');
-assert.ok(carSource.includes('surfaceHeightAt?.(wx,wz,this.yaw)'),'each suspension contact must sample the rendered surface');
+assert.ok(carSource.includes('stepFourWheelSuspension(this,world,dt,this.suspensionSetup)')&&suspension.includes('surfaceHeightAt'),'each suspension contact must sample the rendered surface');
 assert.ok(carSource.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed movement must use swept collision substeps');
-assert.ok(carSource.includes('Math.hypot(yFromLocalY,yFromLocalZ)')&&carSource.includes('requiredLocalCenter'),'wheel support radius must account for chassis pitch and roll');
+assert.ok(suspension.includes('requiredLocalCenter')&&suspension.includes('resolveChassisTerrainContacts')&&suspension.includes('CONTACT_SKIN'),'wheel support and underbody must be corrected against the ground');
 const smoke=await read(new URL('../integration/smoke-test.mjs',import.meta.url),'utf8');
 assert.ok(smoke.includes('rallyTransitionCar')&&smoke.includes('wheelRadiiTested:[.405,.43]'),'dynamic wheel transition test must cover standard and rally tire radii');
 const effects=await read(new URL('../../../src/world/effects.js',import.meta.url),'utf8');
