@@ -6,7 +6,9 @@ const REST_WHEEL_CENTER_Y = 0.375;
 const MAX_BUMP_TRAVEL = 0.18;
 const MAX_DROOP_TRAVEL = 0.18;
 const SPRING_RATE = 30000;
-const BUMP_STOP_RATE = 105000;
+const BUMP_STOP_RATE = 85000;
+const SPRING_DAMPING_RATE = 6800;
+const MAX_SPRING_FORCE_FACTOR = 2.4;
 const DROOP_STOP_RATE = 52000;
 const DROOP_STOP_MAX_FACTOR = 0.12;
 const AIR_VERTICAL_DRAG = 0.0038;
@@ -217,9 +219,9 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
     }
     groundedWheels++;
 
-    const springForce = normalLoad + wheelCompression * SPRING_RATE + rate * 4300;
+    const springForce = normalLoad + wheelCompression * SPRING_RATE + rate * SPRING_DAMPING_RATE;
     const bumpStopForce = Math.max(0, rawCompression - MAX_BUMP_TRAVEL) * BUMP_STOP_RATE;
-    const forceAlongNormal = Math.max(0, Math.min(normalLoad * 4.5, springForce + bumpStopForce));
+    const forceAlongNormal = Math.max(0, Math.min(normalLoad * MAX_SPRING_FORCE_FACTOR, springForce + bumpStopForce));
     const verticalForce = forceAlongNormal * normalY;
     totalVerticalForce += verticalForce;
     // Pitch and roll are chassis-local rotations; use local wheelbase/track
@@ -239,6 +241,11 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   const verticalAcceleration = totalVerticalForce / mass - GRAVITY
     - AIR_VERTICAL_DRAG * verticalSpeed * Math.abs(verticalSpeed);
   car.verticalVelocity = Math.max(-60, Math.min(35, verticalSpeed + verticalAcceleration * step));
+  // When three or four tyres are supporting the car, quickly dissipate upward
+  // rebound instead of letting a compressed suspension turn a crest into a jump.
+  if (groundedWheels >= 3 && car.verticalVelocity > 0) {
+    car.verticalVelocity *= Math.exp(-5.5 * step);
+  }
   car.y = finite(car.y) + car.verticalVelocity * step;
 
   car.pitchVelocity = finite(car.pitchVelocity) + pitchTorque / inertia.pitch * step;
@@ -246,8 +253,8 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   // Grounded suspension damps body oscillation. In free flight, angular momentum
   // is retained and only weak aerodynamic damping acts on pitch and roll.
   const contactRatio = groundedWheels / VEHICLE_WHEEL_MOUNTS.length;
-  car.pitchVelocity *= Math.exp(-(0.22 + 2.98 * contactRatio) * step);
-  car.rollVelocity *= Math.exp(-(0.22 + 3.58 * contactRatio) * step);
+  car.pitchVelocity *= Math.exp(-(0.75 + 5.4 * contactRatio) * step);
+  car.rollVelocity *= Math.exp(-(0.75 + 6.0 * contactRatio) * step);
   const nextPitch = pitch + car.pitchVelocity * step;
   const nextRoll = roll + car.rollVelocity * step;
   // Grounded contact keeps the chassis within its stable support envelope.
@@ -399,6 +406,8 @@ export const VEHICLE_SUSPENSION_CONSTANTS = Object.freeze({
   maxBumpTravel: MAX_BUMP_TRAVEL,
   maxDroopTravel: MAX_DROOP_TRAVEL,
   springRate: SPRING_RATE,
+  springDampingRate: SPRING_DAMPING_RATE,
+  maxSpringForceFactor: MAX_SPRING_FORCE_FACTOR,
   droopStopRate: DROOP_STOP_RATE,
   droopStopMaxFactor: DROOP_STOP_MAX_FACTOR,
   airVerticalDrag: AIR_VERTICAL_DRAG,
