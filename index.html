@@ -2713,7 +2713,8 @@ class Car {
     side+=slope.lateralGravityAcceleration*groundedFraction*dt;
     // Tyre side-force recovery removes lingering body sideslip, like a grippy
     // contact patch pulling the car back into line instead of letting it skate.
-    const lateralRecovery=(1.3+grip*1.35)*groundedFraction;
+    const handbrakeRecovery=handbrake?0.28:1;
+    const lateralRecovery=(1.3+grip*1.35)*groundedFraction*handbrakeRecovery;
     side*=Math.exp(-lateralRecovery*dt);
     // Hill-descent control prevents gravity from building runaway speed on
     // steep faces. The correction follows the full downhill vector, including
@@ -2726,7 +2727,7 @@ class Car {
       fwd+=uphillForward*scrub;
       side+=uphillSide*scrub;
     }
-    if(handbrake&&tyreSpeed>7){side+=this.steer*tyreSpeed*.075*dt;fwd*=1-.045*dt;}
+    if(handbrake&&tyreSpeed>5){side+=this.steer*tyreSpeed*.14*dt;fwd*=1-.045*dt;}
 
     const yawInertia=Math.max(1000,this.spec.mass*(this.suspensionSetup.length**2+this.suspensionSetup.width**2)/12);
     const yawTorque=frontArm*frontLateralForce-rearArm*rearLateralForce;
@@ -2738,7 +2739,7 @@ class Car {
     const maximumSteeringYawRate=maximumLateralAcceleration/Math.max(tyreSpeed,2);
     const requestedSteeringYawRate=fwd/wheelBase*Math.tan(steeringAngle);
     const targetSteeringYawRate=clamp(requestedSteeringYawRate,-maximumSteeringYawRate,maximumSteeringYawRate);
-    const steeringAssistBlend=(1-Math.exp(-7*dt))*.72*groundedFraction;
+    const steeringAssistBlend=(1-Math.exp(-7*dt))*.72*groundedFraction*(handbrake?0.22:1);
     yawVelocity+=(targetSteeringYawRate-yawVelocity)*steeringAssistBlend;
     yawVelocity*=Math.exp(-(groundedFraction>0?.12:.22)*dt);
     const velocityX=f0[0]*fwd+r0[0]*side,velocityZ=f0[1]*fwd+r0[1]*side;
@@ -2793,7 +2794,7 @@ class Car {
     this.rpm=clamp(.17+rpmPos*.78+(this.gear<0?brake:throttle)*.08,.12,1);
     if(boost)this.nitro=Math.max(0,this.nitro-24*dt);else this.nitro=Math.min(100,this.nitro+4.8*dt);
     this.speedKmh=Math.round(Math.abs(fwd)*3.6);
-    const driftAngle=Math.abs(slipAngle),driftActive=speed>13&&Math.abs(steer)>.16&&(driftAngle>.13||handbrake);
+    const driftAngle=Math.abs(slipAngle),driftActive=tyreSpeed>5&&Math.abs(steer)>.16&&(driftAngle>.13||handbrake);
     if(driftActive){this.driftTimer+=dt;this.driftPoints+=Math.floor((speed*.8+Math.max(driftAngle,.24)*110)*dt);}
     else this.driftTimer=Math.max(0,this.driftTimer-dt*2.2);
     if(this.driftTimer<=0&&this.driftPoints>0)this.driftPoints=Math.max(0,this.driftPoints-dt*14);
