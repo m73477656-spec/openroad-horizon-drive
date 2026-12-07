@@ -111,6 +111,7 @@ assert.ok(vehicleSpec, 'catalog must provide a valid vehicle physics spec');
 const steepWorld = makePhysicsWorld(1.8);
 const steepCar = new Car(vehicleSpec, null, 0, 0);
 steepCar.yaw = 0;
+steepCar.pitch = Math.atan(1.8);
 for (let frame = 0; frame < 180; frame++) {
   steepCar.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }, steepWorld);
 }
@@ -122,6 +123,7 @@ assert.ok(Number.isFinite(steepCar.x) && Number.isFinite(steepCar.y) && Number.i
 const mildWorld = makePhysicsWorld(0.08);
 const mildCar = new Car(vehicleSpec, null, 0, 0);
 mildCar.yaw = 0;
+mildCar.pitch = Math.atan(0.08);
 for (let frame = 0; frame < 120; frame++) {
   mildCar.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }, mildWorld);
 }
@@ -134,6 +136,7 @@ function simulateGrade(spec, angleDegrees, frames = 240) {
   const gradeValue = Math.tan(angleDegrees * Math.PI / 180);
   const car = new Car(spec, null, 0, 0);
   car.yaw = 0;
+  car.pitch = Math.atan(gradeValue);
   const world = makePhysicsWorld(gradeValue);
   for (let frame = 0; frame < frames; frame++) {
     car.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false, boost: false }, world);
@@ -157,6 +160,7 @@ assert.ok(awdNearWall.forwardSpeed < 0.5, 'AWD must not sustain an almost vertic
 // Steering must build angular velocity through tyre forces, not instantaneously
 // assign heading from the steering angle.
 const immediateTurnCar = new Car(vehicleSpec, null, 0, 0);
+immediateTurnCar.y = 11.985;
 immediateTurnCar.update(1 / 60, { throttle: 1, brake: 0, steer: 1, handbrake: false, boost: false }, flatWorld);
 assert.ok(Math.abs(immediateTurnCar.yaw) < 0.01,
   'one steering input frame must not instantaneously rotate the vehicle heading');
@@ -164,6 +168,7 @@ assert.ok(Math.abs(immediateTurnCar.yawRate) < 0.15,
   'initial yaw rate must build from cornering force instead of a kinematic steering assignment');
 
 const corneringCar = new Car(vehicleSpec, null, 0, 0);
+corneringCar.y = 11.985;
 for (let frame = 0; frame < 60; frame++) {
   corneringCar.update(1 / 60, { throttle: 1, brake: 0, steer: 0.8, handbrake: false, boost: false }, flatWorld);
 }
