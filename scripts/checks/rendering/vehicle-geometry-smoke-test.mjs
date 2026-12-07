@@ -61,6 +61,7 @@ for (const spec of CARS) {
     assert.equal(new Set(keys).size, 4, `${spec.id}: tread/sidewall/rim surfaces must not occupy the same geometric quad`);
     checkedQuads += 4;
   }
+  assert.ok(visual.wheelRadius <= 0.38 && visual.wheelRadius >= 0.36, `${spec.id}: tyre radius must stay below the upper body silhouette`);
   assert.ok(wheel.count >= 5000, `${spec.id}: wheels must include tread blocks, wheel bolts and rotor details`);
 }
 

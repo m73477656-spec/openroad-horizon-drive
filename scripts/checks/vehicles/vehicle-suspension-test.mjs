@@ -103,6 +103,19 @@ assert.ok(before.residualPenetration < before.maxPenetration,
 assert.ok(Number.isFinite(contactCar.y) && Number.isFinite(contactCar.pitch) && Number.isFinite(contactCar.roll),
   'chassis contact correction must preserve finite pose state');
 
+// A vehicle in free fall must not be held near a low terminal speed by the
+// suspension solver, and its body should retain pitch angular momentum.
+const fallCar = makeCar({ y: 80, pitchVelocity: 0.8 });
+advanceSuspension(fallCar, flatWorld, 120);
+assert.equal(fallCar.suspensionTelemetry.groundedWheels, 0,
+  'a vehicle above the terrain must remain fully airborne');
+assert.ok(fallCar.verticalVelocity < -10 && fallCar.verticalVelocity > -40,
+  `free fall must accelerate under gravity with aerodynamic drag, not float (vy=${fallCar.verticalVelocity.toFixed(2)} m/s)`);
+assert.ok(fallCar.y < 65,
+  'the airborne chassis must fall a meaningful distance instead of gliding');
+assert.ok(fallCar.pitchVelocity > 0.35 && fallCar.pitch > 0.2,
+  'airborne chassis must preserve its angular momentum rather than self-level abruptly');
+
 const transformed = transformVehiclePoint(makeCar({ yaw: Math.PI / 2 }), { x: 0, y: 0, z: -2 });
 assert.ok(Math.abs(transformed.x - 2) < 1e-8,
   'vehicle-local front points must match the renderer yaw rotation in world space');

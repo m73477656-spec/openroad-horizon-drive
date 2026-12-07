@@ -3,8 +3,14 @@
  * Positive longitudinal grade means the surface rises in front of the vehicle.
  */
 const GRAVITY = 9.81;
+const VEHICLE_WHEELBASE = 2.72;
+const VEHICLE_CG_HEIGHT = 0.55;
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
 export const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
-export const VEHICLE_CONTACT_HALF_WIDTH = 0.94;
+export const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
 function sampleHeight(world, x, z, yaw) {
   let height;
@@ -58,6 +64,31 @@ export function sampleVehicleSlope(
     normalAcceleration,
     contactHeights: [rearLeft, rearRight, frontLeft, frontRight]
   };
+}
+
+/**
+ * Estimate axle normal-load distribution on an incline, including longitudinal
+ * weight transfer from acceleration/braking. AWD can use both axle loads;
+ * single-axle drivetrains are limited to the load on their driven axle.
+ */
+export function vehicleAxleLoadDistribution(spec, slope, longitudinalAcceleration = 0) {
+  const grade = Number.isFinite(slope?.grade) ? slope.grade : 0;
+  const acceleration = Number.isFinite(longitudinalAcceleration)
+    ? clamp(longitudinalAcceleration, -15, 15)
+    : 0;
+  const slopeTransfer = grade * VEHICLE_CG_HEIGHT / VEHICLE_WHEELBASE;
+  const accelerationTransfer = acceleration * VEHICLE_CG_HEIGHT / (VEHICLE_WHEELBASE * GRAVITY);
+  const frontShare = clamp(0.52 - slopeTransfer - accelerationTransfer, 0.12, 0.88);
+  const rearShare = 1 - frontShare;
+  const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const drivenShare = layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')
+    ? 0.88
+    : layout === 'FWD' || layout.includes('FRONT')
+      ? frontShare
+      : layout === 'RWD' || layout.includes('REAR')
+        ? rearShare
+        : 0.68;
+  return { frontShare, rearShare, drivenShare };
 }
 
 /**

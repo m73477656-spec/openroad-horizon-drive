@@ -36,9 +36,9 @@ assert.ok(car.includes('stepFourWheelSuspension(this,world,dt,this.suspensionSet
 assert.ok(suspension.includes('world?.surfaceHeightAt')&&suspension.includes('createChassisGroundProbePoints')&&suspension.includes('VEHICLE_WHEEL_MOUNTS'),
   'suspension and underbody contacts must use the shared road/terrain surface with four wheel anchors');
 const slopePhysics=await read(new URL('../../../src/vehicles/slope-physics.js',import.meta.url),'utf8');
-assert.ok(suspension.includes('WHEELBASE_HALF = 1.43')&&suspension.includes('TRACK_HALF = 0.94')
+assert.ok(suspension.includes('WHEELBASE_HALF = 1.43')&&suspension.includes('TRACK_HALF = 0.86')
   &&slopePhysics.includes('VEHICLE_CONTACT_HALF_LENGTH = 1.43')
-  &&slopePhysics.includes('VEHICLE_CONTACT_HALF_WIDTH = 0.94'),
+  &&slopePhysics.includes('VEHICLE_CONTACT_HALF_WIDTH = 0.86'),
   'suspension, traction and contact geometry must share wheelbase and track dimensions');
 assert.ok(car.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed collision movement must be substepped');
 const main=await read(new URL('../../../src/app/main.js',import.meta.url),'utf8');
@@ -51,14 +51,14 @@ assert.ok(main.includes("if(input.consume('pause'))togglePause()")&&main.include
 assert.ok(!main.includes('event.button!==2')&&!main.includes('contextmenu'),'RMB-based orbit and context-menu interception must be removed');
 assert.ok(main.includes('car.wheelSpin=0')&&main.includes('car.steer=0')&&main.includes('car.wheelCompression=[0,0,0,0]'),'showcase vehicle must reset wheel spin, steering and suspension when returning to menu');
 const vehicleCache=await read(new URL('../../../src/vehicles/vehicle-cache.js',import.meta.url),'utf8');
-assert.ok(main.includes('copyVehicleState(new Car(spec,visualFor(gl,spec),old.x,old.z),old)')&&vehicleCache.includes("'y','yaw','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh'")&&vehicleCache.includes('next.wheelCompression = [...old.wheelCompression]')&&vehicleCache.includes('next.wheelSurfaceHeights = [...old.wheelSurfaceHeights]'),'vehicle selection must preserve full dynamic state and suspension arrays');
+assert.ok(main.includes('copyVehicleState(new Car(spec,visualFor(gl,spec),old.x,old.z),old)')&&vehicleCache.includes("'y','yaw','yawRate','collisionYawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh'")&&vehicleCache.includes('next.wheelCompression = [...old.wheelCompression]')&&vehicleCache.includes('next.wheelSurfaceHeights = [...old.wheelSurfaceHeights]'),'vehicle selection must preserve full dynamic state and suspension arrays');
 assert.ok(world.includes('segmentIntersectsAabb')&&world.includes('Liang–Barsky'),'minimap road visibility must clip line segments against the view AABB');
 assert.ok(main.includes('car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;'),'showcase animation must remain stationary while menu is open');
 assert.ok(main.includes('ui.onClose=()=>{if(!started)return;paused=false;ui.hidePause();garageWasPause=false;requestGamePointerLock();}'),'closing the garage must restore gameplay pointer lock after hiding the garage');
 assert.ok(main.includes('if(cameraMode===1){\n  camera.position[0]=desired[0];camera.position[1]=desired[1];camera.position[2]=desired[2];')&&main.includes('camera.target[i]=damp(camera.target[i],target[i],22,dt)'),'cockpit camera position must stay attached to the driver eye without translational damping');
 assert.ok(main.includes('if(startButton)startButton.disabled=false'),'start button must unlock on world ready');
 assert.ok(!main.includes('demoInput'),'gameplay source must not inject automatic demo driving inputs');
-assert.ok(/if\(!simulating&&!paused\)\s*\{[\s\S]*?car\.vx=car\.vz=car\.forwardSpeed=car\.sideSpeed=0;car\.speedKmh=0;car\.wheelSpin=0;car\.steer=0;car\.pitch=car\.roll=0;car\.boosting=false;/.test(main),'showcase car and wheel animation must remain parked while the player chooses a vehicle or map');
+assert.ok(/if\(!simulating&&!paused\)\s*\{[\s\S]*?car\.vx=car\.vz=car\.forwardSpeed=car\.sideSpeed=0;car\.yawRate=car\.collisionYawRate=0;car\.speedKmh=0;car\.wheelSpin=0;car\.steer=0;car\.pitch=car\.roll=0;car\.boosting=false;/.test(main),'showcase car and wheel animation must remain parked while the player chooses a vehicle or map');
 assert.ok(main.includes("updateViaCache:'none'"),'Service Worker script updates must bypass stale HTTP cache');
 const inputSource=await read(new URL('../../../src/input/input.js',import.meta.url),'utf8');
 assert.ok(inputSource.includes('freeLook:false')&&inputSource.includes("if(e.code==='Tab'){e.preventDefault();if(!e.repeat)this.actions.freeLook=true;return;}")&&inputSource.includes("onKeyUp(e){if(e.code==='Tab'){e.preventDefault();return;}"),'Tab must set and consume the freeLook action');
@@ -80,13 +80,13 @@ assert.ok(world.includes('function isRoadClearRect(')&&world.includes('function 
 
 const carSource=await read(new URL('../../../src/vehicles/car.js',import.meta.url),'utf8');
 assert.ok(carSource.includes('steerAngle=axle<0?'),'front axle (negative local Z) must receive steering angle');
-assert.ok(carSource.includes("wheelRadius:design==='rally'?.43:.405"),'wheel mounting height must account for tire radius per design');
+assert.ok(carSource.includes("wheelRadius:design==='rally'?.38:.36"),'wheel mounting height must account for tire radius per design');
 assert.ok(carSource.includes('return mul(T, mul(RY, RX))'),'wheel steering must use Y yaw followed by X axle spin');
 assert.ok(carSource.includes('stepFourWheelSuspension(this,world,dt,this.suspensionSetup)')&&suspension.includes('surfaceHeightAt'),'each suspension contact must sample the rendered surface');
 assert.ok(carSource.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed movement must use swept collision substeps');
 assert.ok(suspension.includes('requiredLocalCenter')&&suspension.includes('resolveChassisTerrainContacts')&&suspension.includes('CONTACT_SKIN'),'wheel support and underbody must be corrected against the ground');
 const smoke=await read(new URL('../integration/smoke-test.mjs',import.meta.url),'utf8');
-assert.ok(smoke.includes('rallyTransitionCar')&&smoke.includes('wheelRadiiTested:[.405,.43]'),'dynamic wheel transition test must cover standard and rally tire radii');
+assert.ok(smoke.includes('rallyTransitionCar')&&smoke.includes('wheelRadiiTested:[.36,.38]'),'dynamic wheel transition test must cover standard and rally tire radii');
 const effects=await read(new URL('../../../src/world/effects.js',import.meta.url),'utf8');
 assert.ok(effects.includes("car.surface!=='asphalt'&&car.surface!=='shoulder'"),'off-road dust must use actual surface labels');
 assert.ok(effects.includes('alpha:.38'),'particles must use translucency');
