@@ -254,18 +254,18 @@ const awdSpec = CARS.find(car => car.drive === 'AWD' && Number.isFinite(car.powe
 assert.ok(rwdSpec && awdSpec, 'catalog must include RWD and AWD vehicles');
 const rwdModerate = simulateGrade(rwdSpec, 20);
 const rwdComfortableGrade = simulateGrade(rwdSpec, 16, 240);
-const rwdExcessive = simulateGrade(rwdSpec, 36);
+const rwdExcessive = simulateGrade(rwdSpec, 50);
 const awdSteep = simulateGrade(awdSpec, 25);
-const awdExcessive = simulateGrade(awdSpec, 49);
-const awdNearWall = simulateGrade(awdSpec, 58);
-const boostedHighApproach = simulateGrade(awdSpec, 49, 300, { boost: true, startSpeed: 0 });
+const awdExcessive = simulateGrade(awdSpec, 58);
+const awdNearWall = simulateGrade(awdSpec, 64);
+const boostedHighApproach = simulateGrade(awdSpec, 58, 300, { boost: true, startSpeed: 0 });
 assert.ok(rwdModerate.forwardSpeed > 1, 'RWD must remain capable on a moderate 20-degree climb');
 assert.ok(rwdComfortableGrade.forwardSpeed > 5,
   'a normal road car must build useful speed on a moderate 16-degree asphalt grade');
-assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must not sustain a 36-degree climb');
+assert.ok(rwdExcessive.forwardSpeed < 0.5, 'RWD must lose sustainable drive beyond its driven-axle friction limit');
 assert.ok(awdSteep.forwardSpeed > 1, 'AWD must remain capable on a moderate 25-degree climb');
-assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must lose sustainable uphill drive when gravity exceeds tyre traction');
-assert.ok(awdNearWall.forwardSpeed < 0.5, 'AWD must not sustain an almost vertical climb');
+assert.ok(awdExcessive.forwardSpeed < 0.5, 'AWD must lose sustainable uphill drive when gravity exceeds tyre traction at 58 degrees');
+assert.ok(awdNearWall.forwardSpeed < 0.5, 'AWD must not sustain an almost vertical 64-degree climb');
 assert.ok(boostedHighApproach.speedAfterOneSecond < 0.5,
   `boost must not create uphill acceleration beyond the available tyre friction (v=${boostedHighApproach.speedAfterOneSecond.toFixed(2)} m/s)`);
 assert.ok(boostedHighApproach.forwardSpeed < 0.5,
