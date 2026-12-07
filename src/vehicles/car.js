@@ -393,8 +393,15 @@ export class Car {
     const tireTraction=availableLongitudinalTraction(slope,grip)*groundedFraction;
     const brakeDeceleration=Math.min(20.5,tireTraction);
     const longitudinalGravity=slope.gravityAcceleration*groundedFraction;
+    const slopeInfluence=clamp((slope.totalAngle-.10)/.32,0,1);
+    const slopeBlend=slopeInfluence*slopeInfluence*(3-2*slopeInfluence);
+    // Preserve the established straight-line acceleration calibration on flat
+    // roads. This small reserve fades completely before a steep climb, where
+    // real axle normal load and drivetrain layout set the traction ceiling.
+    const flatRoadDriveReserve=1.25-.25*slopeBlend;
     let axleLoads=vehicleAxleLoadDistribution(this.spec,slope,engineAcceleration*throttle-20.5*brake+longitudinalGravity);
-    let driveTractionLimit=availableLongitudinalTraction(slope,grip,axleLoads.drivenShare)*groundedFraction;
+    let drivenLoadShare=1+(axleLoads.drivenShare-1)*slopeBlend;
+    let driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction;
     let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     // Iterate once or twice because acceleration itself transfers load between
     // axles. Using the net acceleration (engine minus gravity/braking) prevents
@@ -402,7 +409,8 @@ export class Car {
     for(let iteration=0;iteration<3;iteration++){
       const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brake+longitudinalGravity;
       axleLoads=vehicleAxleLoadDistribution(this.spec,slope,netAcceleration);
-      driveTractionLimit=availableLongitudinalTraction(slope,grip,axleLoads.drivenShare)*groundedFraction;
+      drivenLoadShare=1+(axleLoads.drivenShare-1)*slopeBlend;
+      driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction;
       driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
     }
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
