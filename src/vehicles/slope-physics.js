@@ -82,7 +82,7 @@ export function vehicleAxleLoadDistribution(spec, slope, longitudinalAcceleratio
   const rearShare = 1 - frontShare;
   const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const drivenShare = layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')
-    ? 1
+    ? 0.88
     : layout === 'FWD' || layout.includes('FRONT')
       ? frontShare
       : layout === 'RWD' || layout.includes('REAR')
