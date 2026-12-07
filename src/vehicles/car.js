@@ -377,13 +377,14 @@ export class Car {
     const speed=Math.abs(fwd);
     const sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
     const surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
-    const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1;
+    // Bad weather should reduce the grip envelope, not turn every road into ice.
+    const weatherGrip=clamp(frameEnvironment?.grip??world.environment?.().grip??1,.82,1);
     // Tune dry-road friction to the full car catalogue instead of capping almost
     // every road car near 0.9g. Rain and snow still scale the surface coefficient.
     // The catalogue is tuned for performance road tyres. Use a stronger dry
     // baseline, then let weather and the sampled surface reduce it. The axle
     // load and combined-slip limits still cap the actual force at each tyre.
-    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/8.4)*1.45,.28,1.8);
+    const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/8.4)*1.52,.32,1.8);
     const slope=sampleVehicleSlope(world,this.x,this.z,this.yaw);
     const groundedWheels=clamp(Number(this.suspensionTelemetry?.groundedWheels??4),0,4);
     const groundedFraction=groundedWheels/4;
@@ -563,7 +564,14 @@ export class Car {
     // Limit low-speed yaw to a gentle, speed-proportional response. A large
     // steering input at launch must not rotate the chassis faster than it can
     // build forward speed; the cap opens up progressively for road-speed turns.
-    const physicalYawRateLimit=Math.min(0.36,0.025+Math.abs(fwd)*0.0125);
+    // At low speeds the old linear cap prevented an ordinary parking-lot turn.
+    // Let yaw build with speed, while the tyre/grip envelope limits high-speed rotation.
+    const speedForYawLimit=Math.abs(fwd);
+    const steeringYawLimit=0.08+speedForYawLimit*0.028;
+    const gripYawLimit=grip*slope.normalAcceleration*groundedFraction*0.92/Math.max(4,speedForYawLimit);
+    const physicalYawRateLimit=groundedFraction<0.25
+      ? 1.8
+      : Math.min(0.36,steeringYawLimit,gripYawLimit);
     yawVelocity=clamp(yawVelocity,-physicalYawRateLimit,physicalYawRateLimit);
     // Heading follows integrated tyre moment. There is deliberately no separate
     // kinematic yaw-rate assist that can rotate the body faster than its velocity.

@@ -126,6 +126,8 @@ assert.ok(vehicleDownhillSpeedLimit({}, 45 * Math.PI / 180) < 24,
   'only steep downhill faces should receive a meaningful descent speed cap');
 assert.ok(lowSpeedSteering > highwaySteering * 3,
   'steering lock must reduce with speed without collapsing to a near-zero angle');
+assert.ok(lowSpeedSteering > 0.25,
+  'parking-speed steering must provide enough wheel lock for an ordinary tight turn');
 assert.ok(highwaySteering > 0.02 && motorwaySteering > 0.007 && motorwaySteering > 0
   && highwaySteering > motorwaySteering,
   'road-wheel angle must reduce continuously with speed instead of remaining pinned to a minimum');
@@ -406,6 +408,21 @@ function simulateRoadSpeedTurn(direction, initialSpeed = 35) {
 }
 const rightRoadTurn = simulateRoadSpeedTurn(1);
 const leftRoadTurn = simulateRoadSpeedTurn(-1);
+
+// A normal low-speed turn must not be throttled by an arbitrary yaw-rate cap.
+const lowSpeedTurnCar = new Car(vehicleSpec, null, 0, 0);
+lowSpeedTurnCar.y = 11.985;
+lowSpeedTurnCar.vz = -8;
+lowSpeedTurnCar.forwardSpeed = 8;
+for (let frame = 0; frame < 60; frame++) {
+  lowSpeedTurnCar.suspensionTelemetry.groundedWheels = 4;
+  lowSpeedTurnCar.update(1 / 60,
+    { throttle: 0, brake: 0, steer: 0.7, handbrake: false, boost: false }, flatWorld);
+}
+assert.ok(lowSpeedTurnCar.steeringAngle > 0.25,
+  'front wheels must turn far enough at urban speeds');
+assert.ok(lowSpeedTurnCar.yawRate > 0.18 && lowSpeedTurnCar.yawRate < 0.36,
+  'a low-speed corner must rotate the chassis clearly without spinning it');
 assert.ok(rightRoadTurn.steeringAngle > 0.003 && leftRoadTurn.steeringAngle < -0.003,
   'front wheel angle must be proportional to steering input and follow both directions');
 assert.ok(rightRoadTurn.yawRate > 0.04 && rightRoadTurn.yawRate < 0.35
@@ -455,6 +472,14 @@ assert.ok(airborneCar.forwardSpeed < 25 && airborneCar.forwardSpeed > 20,
   'airborne horizontal momentum must decay slightly through aerodynamic drag, not slope gravity');
 assert.ok(Math.abs(airborneCar.yaw) < 0.02 && Math.abs(airborneCar.yawRate) < 0.02,
   'an airborne car must not steer as though its tyres were still touching the surface');
+
+const severeWeatherCar = new Car(vehicleSpec, null, 0, 0);
+severeWeatherCar.y = 11.985;
+severeWeatherCar.update(1 / 60,
+  { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false },
+  flatWorld, { grip: 0.4 });
+assert.ok(severeWeatherCar.effectiveGrip > 1.1,
+  'severe weather must not reduce asphalt grip to an icy, uncontrollable level');
 
 const cachedGripControls = { throttle: 0.8, brake: 0, steer: 0.1, handbrake: false, boost: false };
 let legacyEnvironmentCalls = 0;

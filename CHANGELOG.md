@@ -1,3 +1,10 @@
+## v0.16.4 — responsive steering and dependable road grip
+- Increased available front-wheel lock at parking and urban speeds; the steering angle now tapers progressively with speed instead of being capped too early.
+- Replaced the arbitrary low-speed yaw-rate restriction with a speed- and tyre-grip-aware limit. Cars can turn naturally at low speeds while high-speed rotation remains bounded by the available friction.
+- Raised the asphalt/shoulder grip baseline and softened the extreme weather grip penalty so rain, snow and blizzards remain different conditions without making paved roads feel like ice.
+- Added regression checks for low-speed cornering and minimum controllable grip in severe weather.
+- Bumped the Service Worker cache namespace to v0.16.4.
+
 ## v0.16.2 — no-drift handling and hard uphill ceiling
 - Removed drift score accumulation, drift timer and the drift HUD indicator. The handbrake no longer reduces rear tyre grip or injects sideways velocity; it now behaves as a stable brake.
 - Increased grounded lateral-velocity scrub so the car settles into its direction of travel more quickly.

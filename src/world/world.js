@@ -2140,7 +2140,7 @@ export class World {
     return biome==='desert'||biome==='coast'?'sand':biome==='alpine'||biome==='canyon'?'gravel':biome==='forest'?'forest':'grass';
   }
   surfaceInfoAt(x,z,yaw=null){
-    const type=this.surfaceAt(x,z,yaw),profiles={asphalt:{grip:1,rolling:.018,speed:1},shoulder:{grip:.88,rolling:.055,speed:.94},grass:{grip:.74,rolling:.11,speed:.84},forest:{grip:.70,rolling:.13,speed:.80},sand:{grip:.56,rolling:.20,speed:.68},gravel:{grip:.68,rolling:.14,speed:.76}};
+    const type=this.surfaceAt(x,z,yaw),profiles={asphalt:{grip:1.04,rolling:.018,speed:1},shoulder:{grip:.92,rolling:.055,speed:.94},grass:{grip:.74,rolling:.11,speed:.84},forest:{grip:.70,rolling:.13,speed:.80},sand:{grip:.56,rolling:.20,speed:.68},gravel:{grip:.68,rolling:.14,speed:.76}};
     return {type,...(profiles[type]||profiles.grass)};
   }
   roadHeightAt(x,z,roadInfo=null){
