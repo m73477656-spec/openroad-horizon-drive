@@ -2,7 +2,7 @@ import { MeshBuilder } from '../rendering/mesh.js';
 import { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } from '../core/math.js';
 import { modelMatrix } from '../rendering/renderer.js';
 import { sampleVehicleSlope, availableLongitudinalTraction } from './slope-physics.js';
-import { createChassisGroundProbePoints, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
+import { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
 import { buildVehicleDetailMesh } from './vehicle-geometry.js';
 
 function hexColor(hex) {
@@ -494,6 +494,7 @@ export class Car {
     // visible road/terrain heightfield instead of allowing the body to sink.
     stepFourWheelSuspension(this,world,dt,this.suspensionSetup);
     resolveChassisTerrainContacts(this,world,dt,this._chassisGroundPoints);
+    refreshWheelSuspensionVisuals(this,world,this.suspensionSetup);
     this.bounce=clamp(Math.abs(this.verticalVelocity)*.018,0,.16);
     this.wheelSpin+=fwd/(this.visual?.wheelRadius||.405)*dt;
     const gearSpeed=Math.abs(fwd*3.6);
