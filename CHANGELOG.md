@@ -1,3 +1,12 @@
+## v0.17.0 — rebuilt four-wheel vehicle dynamics
+- Replaced the previous axle-level tyre/steering calculation with a four-contact rigid-body model. Each wheel now has its own angular velocity, slip ratio, slip angle, normal load, longitudinal force, lateral force, steering angle and brake torque.
+- Added a nonlinear Pacejka-shaped tyre response with a combined-slip friction ellipse. Engine drive and braking therefore consume the same tyre grip that is needed to corner.
+- Added longitudinal and lateral load transfer, four-wheel contact/road-plane sampling, Ackermann front steering, engine torque curves, automatic gear shifts, wheel inertia, reverse, ABS and traction control.
+- Added power-calibrated aerodynamic drag and downforce, surface rolling resistance, slope gravity and weather-dependent grip without the former artificial yaw-rate and sideways-velocity controls.
+- Preserved the existing four-corner spring/damper suspension, terrain contact solver, prop collisions, vehicle catalogue, traffic interface, controls and rendering contract.
+- Replaced the old slope/traction regression with dynamics tests for wheel loads, tyre curves, steering geometry, launches, electric drive, cornering, braking, reverse, handbrake, slopes, weather grip and airborne behaviour.
+- Bumped the Service Worker cache namespace to v0.17.0.
+
 ## v0.16.4 — responsive steering and dependable road grip
 - Increased available front-wheel lock at parking and urban speeds; the steering angle now tapers progressively with speed instead of being capped too early.
 - Replaced the arbitrary low-speed yaw-rate restriction with a speed- and tyre-grip-aware limit. Cars can turn naturally at low speeds while high-speed rotation remains bounded by the available friction.
