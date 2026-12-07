@@ -107,7 +107,10 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   const wheelOffsets = [];
 
   for (const mount of VEHICLE_WHEEL_MOUNTS) {
-    const offset = rotateVehicleVector(mount.x, 0, mount.z, yaw, pitch, roll);
+    // Sample at the wheel-centre plane in the fully rotated chassis frame.
+    // The local Y offset matters on pitched/rolled vehicles because it shifts
+    // the tyre contact query horizontally as well as vertically.
+    const offset = rotateVehicleVector(mount.x, REST_WHEEL_CENTER_Y, mount.z, yaw, pitch, roll);
     wheelOffsets.push(offset);
     groundHeights.push(sampleSurfaceHeight(world, car.x + offset[0], car.z + offset[2], yaw));
   }
@@ -116,8 +119,20 @@ export function stepFourWheelSuspension(car, world, dt, setup = {}) {
   const front = (groundHeights[2] + groundHeights[3]) * 0.5;
   const left = (groundHeights[0] + groundHeights[2]) * 0.5;
   const right = (groundHeights[1] + groundHeights[3]) * 0.5;
-  const longitudinalGrade = (front - rear) / (WHEELBASE_HALF * 2);
-  const lateralGrade = (right - left) / (TRACK_HALF * 2);
+  const rearX = (wheelOffsets[0][0] + wheelOffsets[1][0]) * 0.5;
+  const rearZ = (wheelOffsets[0][2] + wheelOffsets[1][2]) * 0.5;
+  const frontX = (wheelOffsets[2][0] + wheelOffsets[3][0]) * 0.5;
+  const frontZ = (wheelOffsets[2][2] + wheelOffsets[3][2]) * 0.5;
+  const leftX = (wheelOffsets[0][0] + wheelOffsets[2][0]) * 0.5;
+  const leftZ = (wheelOffsets[0][2] + wheelOffsets[2][2]) * 0.5;
+  const rightX = (wheelOffsets[1][0] + wheelOffsets[3][0]) * 0.5;
+  const rightZ = (wheelOffsets[1][2] + wheelOffsets[3][2]) * 0.5;
+  const forwardX = Math.sin(yaw), forwardZ = -Math.cos(yaw);
+  const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
+  const longitudinalSpan = (frontX - rearX) * forwardX + (frontZ - rearZ) * forwardZ;
+  const lateralSpan = (rightX - leftX) * rightX + (rightZ - leftZ) * rightZ;
+  const longitudinalGrade = (front - rear) / Math.max(0.5, longitudinalSpan);
+  const lateralGrade = (right - left) / Math.max(0.5, lateralSpan);
   const normalY = 1 / Math.sqrt(1 + longitudinalGrade * longitudinalGrade + lateralGrade * lateralGrade);
 
   let totalVerticalForce = 0, pitchTorque = 0, rollTorque = 0, groundedWheels = 0;
