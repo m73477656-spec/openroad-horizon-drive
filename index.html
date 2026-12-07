@@ -263,7 +263,7 @@ function chooseCar(index){
  car=next;ui.setCar(car);ui.toast(`${spec.name} · ГОТОВ К СТАРТУ`);
 }
 ui.setCar(car);
-ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();vehicleCollisions.reset();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
+ui.onMapChange=(mapId)=>{if(world.setMap(mapId)){traffic.invalidate();vehicleCollisions.reset();if(startButton)startButton.disabled=true;const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.pitch=car.roll=0;car.wheelCompression=[0,0,0,0];car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;world.update(car.x,car.z,car.yaw,car.speedKmh);ui.toast(`КАРТА: ${world.map.name}`);}};
 ui.onWeatherChange=(weatherId)=>{world.setWeather(weatherId);ui.toast(`ПОГОДА: ${WEATHER_TYPES.find(w=>w.id===weatherId)?.name||'ЯСНО'}`);};
 ui.onConfirm=chooseCar;
 ui.onClose=()=>{if(!started)return;paused=false;ui.hidePause();garageWasPause=false;requestGamePointerLock();};
@@ -272,7 +272,7 @@ ui.bindActions({
  onPause:()=>{togglePause();},
  onResume:()=>{paused=false;ui.hidePause();requestGamePointerLock();},
  onGarage:()=>{garageWasPause=paused;paused=true;releaseCameraMouse();ui.openGarage();syncPointerCursor();},
- onMenu:()=>{started=false;paused=false;traffic.invalidate();vehicleCollisions.reset();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=0;car.wheelCompression=[0,0,0,0];car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
+ onMenu:()=>{started=false;paused=false;traffic.invalidate();vehicleCollisions.reset();releaseCameraMouse();garageWasPause=false;ui.closeGarage();ui.hidePause();const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.wheelCompression=[0,0,0,0];car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;car.nitro=100;orbitYaw=0;orbitPitch=.22;orbitDistance=12.5;ui.showWelcome();audio.update(car,false);ui.toast('ВОЗВРАЩЕНИЕ В ГЛАВНОЕ МЕНЮ');}
 });
 
 function togglePause(){
@@ -325,7 +325,7 @@ function frameLoop(now){
  if(input.consume('freeLook')){if(freeLookActive)exitFreeLook();else if(started&&!paused&&!ui.garageOpen)requestCameraMouse();}
  if(input.consume('pause'))togglePause();
  if(input.consume('camera'))swapCamera();
- if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.collisionYawRate=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.pitch=car.roll=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
+ if(input.consume('reset')){const point=world.spawnPoint();car.x=point.x;car.z=point.z;car.y=point.y;car.yaw=point.yaw;car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car.pitch=car.roll=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;vehicleCollisions.reset();car.nitro=100;ui.toast('ПОЗИЦИЯ СБРОШЕНА');}
  if(input.consume('weather'))setWeather();
  input.decayMouseSteer(dt);const controls=input.read({includeMouse:!freeLookActive});
  // Free-look is a stable toggle: do not silently leave it after an idle timeout.
@@ -336,7 +336,7 @@ function frameLoop(now){
  if(!simulating&&!paused){
   // Keep the selected showcase car parked while the player chooses a map or vehicle.
   // The world, sky and weather continue animating behind the menu.
-  car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.boosting=false;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;
+  car.vx=car.vz=car.forwardSpeed=car.sideSpeed=0;car.yawRate=car.collisionYawRate=0;car.speedKmh=0;car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;car.boosting=false;car.verticalVelocity=car.pitchVelocity=car.rollVelocity=0;car._suspensionCompression=[0,0,0,0];car._suspensionInitialized=false;
  }
  // Update time and weather first, then calculate one environment sample shared
  // by vehicle physics, AI traffic and every rendering pass in this frame.
@@ -2216,7 +2216,7 @@ __factories["src/vehicles/car.js"] = function(module, exports, __require) {
 const { MeshBuilder } = __require("src/rendering/mesh.js");
 const { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } = __require("src/core/math.js");
 const { modelMatrix } = __require("src/rendering/renderer.js");
-const { sampleVehicleSlope, availableLongitudinalTraction } = __require("src/vehicles/slope-physics.js");
+const { sampleVehicleSlope, availableLongitudinalTraction, vehicleAxleLoadDistribution } = __require("src/vehicles/slope-physics.js");
 const { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } = __require("src/vehicles/vehicle-suspension.js");
 const { buildVehicleDetailMesh } = __require("src/vehicles/vehicle-geometry.js");
 function hexColor(hex) {
@@ -2225,15 +2225,6 @@ function hexColor(hex) {
 }
 function darken(color, amount) { return color.map(v => v * amount); }
 function brighten(color, amount) { return color.map(v => clamp(v + amount, 0, 1)); }
-
-const DRIVE_AXLE_TRACTION_FACTOR = Object.freeze({ AWD: .88, FWD: .70, RWD: .66 });
-function drivenAxleTractionFactor(spec) {
-  const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')) return DRIVE_AXLE_TRACTION_FACTOR.AWD;
-  if (layout === 'FWD' || layout.includes('FRONT')) return DRIVE_AXLE_TRACTION_FACTOR.FWD;
-  if (layout === 'RWD' || layout.includes('REAR')) return DRIVE_AXLE_TRACTION_FACTOR.RWD;
-  return .72;
-}
 
 const CAR_DESIGNS = ['coupe','hyper','grand-tourer','track','rally','electric','muscle','drift','roadster','prototype','retro','offroad','touring','wedge','super-sedan'];
 const DESIGN_PROFILES = {
@@ -2273,7 +2264,7 @@ function vehicleCollisionDimensions(spec = {}) {
 }
 
 function wheelMesh(gl, spec, design) {
-  const b = new MeshBuilder(), radius = design === 'rally' ? .43 : .405, width = design === 'muscle' || design === 'drift' ? .34 : .29, segments = 24;
+  const b = new MeshBuilder(), radius = design === 'rally' ? .38 : .36, width = design === 'muscle' || design === 'drift' ? .28 : .24, segments = 24;
   const tire = [.025, .033, .041], sidewall = [.07, .08, .09], rim = spec.wheelColor ? hexColor(spec.wheelColor) : [.48, .54, .58];
   for (let i = 0; i < segments; i++) {
     const a = i / segments * Math.PI * 2, c = (i + 1) / segments * Math.PI * 2;
@@ -2566,19 +2557,19 @@ function makeInterior(gl,spec,design){
 function buildCarVisual(gl, spec) {
   const design = carDesignFor(spec);
   const style=Math.abs(spec.interiorStyle??0)%6,shape=DESIGN_PROFILES[design]||DESIGN_PROFILES.coupe;
-  return { body: makeBody(gl, spec, design), details: buildVehicleDetailMesh(gl, spec, design, shape), wheels: wheelMesh(gl, spec, design), wheelRadius:design==='rally'?.43:.405, lights: makeLights(gl, spec, design), interior: makeInterior(gl,spec,design), design,
+  return { body: makeBody(gl, spec, design), details: buildVehicleDetailMesh(gl, spec, design, shape), wheels: wheelMesh(gl, spec, design), wheelRadius:design==='rally'?.38:.36, lights: makeLights(gl, spec, design), interior: makeInterior(gl,spec,design), design,
     cockpit:{eye:[-.30,1.10+(shape.roof-1.35)*.18+(style%3)*.018,.10],look:[0,-.17,-32],fov:Math.PI/2.55+(style===3?.025:0)}, hood:{forward:shape.length*.31,height:.02} };
 }
 
 class Car {
   constructor(spec, visual, x = 0, z = 0) {
     this.spec = spec; this.visual = visual; this.x = x; this.z = z; this.y = 0; this.yaw = 0;
-    this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.wheelSpin = 0;
+    this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.yawRate = 0; this.wheelSpin = 0;
     this.steer = 0; this.rpm = .12; this.gear = 1; this.nitro = 100; this.boosting = false;
     this.driftPoints = 0; this.driftTimer = 0; this.bounce = 0; this.bounceVelocity = 0;
     this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
     this.pitch=0;this.roll=0;this.verticalVelocity=0;this.pitchVelocity=0;this.rollVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
-    this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.43:.405)};
+    this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.38:.36)};
     this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;
     this._chassisGroundPoints=createChassisGroundProbePoints(this.suspensionSetup);
     this.suspensionTelemetry={groundedWheels:4,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
@@ -2588,43 +2579,58 @@ class Car {
   }
   reset(world) {
     this.x = 0; this.z = 0; this.y = (world.surfaceHeightAt?.(0,0,0) ?? world.heightAt(0,0)) - .015; this.yaw = 0;
-    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.collisionYawRate = 0; this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
+    this.vx = this.vz = this.forwardSpeed = this.sideSpeed = 0; this.yawRate = 0; this.collisionYawRate = 0; this.verticalVelocity=this.pitchVelocity=this.rollVelocity=0;this.pitch=this.roll=0;this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this.nitro = 100; this.driftPoints = 0; this.driftTimer = 0;
     this.slopeAngle=0;this.slopeGrade=0;this.slopeLateralGrade=0;this.slopeTotalAngle=0;this.slopeGravityAcceleration=0;this.availableTraction=0;this.availableDriveTraction=0;
   }
   update(dt,input,world,frameEnvironment=null){
     dt=Math.min(dt,.04);
     const f0=[Math.sin(this.yaw),-Math.cos(this.yaw)],r0=[Math.cos(this.yaw),Math.sin(this.yaw)];
     let fwd=this.vx*f0[0]+this.vz*f0[1],side=this.vx*r0[0]+this.vz*r0[1];
-    const speed=Math.abs(fwd),sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw),surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
-    const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1,road=surfaceInfo.type==='asphalt'||surfaceInfo.type==='shoulder';
+    const speed=Math.abs(fwd);
+    const sampledSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
+    const surfaceInfo=sampledSurface||(()=>{const type=world.surfaceAt(this.x,this.z,this.yaw);return {type,grip:type==='asphalt'?1:.70,rolling:.10,speed:.80};})();
+    const weatherGrip=frameEnvironment?.grip??world.environment?.().grip??1;
     const grip=clamp(surfaceInfo.grip*weatherGrip*(this.spec.grip/9.7),.22,1.05);
     const slope=sampleVehicleSlope(world,this.x,this.z,this.yaw);
-    // The full tyre budget is used for braking and lateral support. Engine torque
-    // is restricted to the load carried by the driven axle(s), so AWD retains a
-    // climbing advantage without inventing extra friction on steep surfaces.
-    const tireTraction=availableLongitudinalTraction(slope,grip);
-    // Preserve the catalogue's tuned acceleration on near-level roads. As the
-    // combined incline grows, progressively remove that flat-road reserve and
-    // restrict uphill drive force to the load carried by the driven axle(s).
+    const groundedWheels=clamp(Number(this.suspensionTelemetry?.groundedWheels??4),0,4);
+    const groundedFraction=groundedWheels/4;
+
+    const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
+    const boost=!!input.boost&&this.nitro>0&&throttle>.3;
+    this.boosting=boost;
+    const massFactor=1500/this.spec.mass;
+    const driveTraction=clamp(.58+grip*.48,.62,1.08);
+    const engineAcceleration=(5.4+this.spec.power/105)*massFactor*driveTraction*(1+(boost?.42:0)*this.spec.boost);
+    // Tyres only generate drive/braking/cornering forces while they are actually
+    // supported by the ground. Airborne cars retain momentum but cannot steer or
+    // accelerate through tyres that are no longer touching the surface.
+    const tireTraction=availableLongitudinalTraction(slope,grip)*groundedFraction;
+    const brakeDeceleration=Math.min(20.5,tireTraction);
+    const longitudinalGravity=slope.gravityAcceleration*groundedFraction;
     const slopeInfluence=clamp((slope.totalAngle-.10)/.32,0,1);
     const slopeBlend=slopeInfluence*slopeInfluence*(3-2*slopeInfluence);
-    const driveGripScale=1.25-.25*slopeBlend;
-    const driveAxleShare=1+(drivenAxleTractionFactor(this.spec)-1)*slopeBlend;
-    const driveTractionLimit=availableLongitudinalTraction(slope,grip*driveGripScale,driveAxleShare);
+    // Preserve the established straight-line acceleration calibration on flat
+    // roads. This small reserve fades completely before a steep climb, where
+    // real axle normal load and drivetrain layout set the traction ceiling.
+    const flatRoadDriveReserve=1.25-.25*slopeBlend;
+    let axleLoads=vehicleAxleLoadDistribution(this.spec,slope,engineAcceleration*throttle-20.5*brake+longitudinalGravity);
+    let drivenLoadShare=1+(axleLoads.drivenShare-1)*slopeBlend;
+    let driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction;
+    let driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
+    // Iterate once or twice because acceleration itself transfers load between
+    // axles. Using the net acceleration (engine minus gravity/braking) prevents
+    // an uphill rear-axle load estimate from inventing extra climbing grip.
+    for(let iteration=0;iteration<3;iteration++){
+      const netAcceleration=driveAcceleration*throttle-brakeDeceleration*brake+longitudinalGravity;
+      axleLoads=vehicleAxleLoadDistribution(this.spec,slope,netAcceleration);
+      drivenLoadShare=1+(axleLoads.drivenShare-1)*slopeBlend;
+      driveTractionLimit=availableLongitudinalTraction(slope,grip*flatRoadDriveReserve,drivenLoadShare)*groundedFraction;
+      driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
+    }
     this.slopeAngle=slope.angle;this.slopeGrade=slope.grade;this.slopeLateralGrade=slope.lateralGrade;
     this.slopeTotalAngle=slope.totalAngle;this.slopeGravityAcceleration=slope.gravityAcceleration;
     this.availableTraction=tireTraction;this.availableDriveTraction=driveTractionLimit;
     this.surface=surfaceInfo.type;
-    const throttle=clamp(input.throttle||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1),handbrake=!!input.handbrake;
-    const boost=!!input.boost&&this.nitro>0&&throttle>.3;this.boosting=boost;
-    const massFactor=1500/this.spec.mass;
-    const driveTraction=clamp(.58+grip*.48,.62,1.08);
-    const engineAcceleration=(5.4+this.spec.power/105)*massFactor*driveTraction*(1+(boost?.42:0)*this.spec.boost);
-    // Engine force cannot exceed the tire/surface friction budget. The normal
-    // component of gravity decreases on steep slopes, so available drive force
-    // falls naturally instead of allowing a car to climb arbitrarily steep faces.
-    const driveAcceleration=Math.min(engineAcceleration,driveTractionLimit);
-    const brakeDeceleration=Math.min(20.5,tireTraction);
     // S is a brake while moving forward and becomes reverse drive below walking speed.
     // W first brakes a reversing car to zero, then engages forward drive.
     if(throttle>0&&brake===0){
@@ -2637,46 +2643,56 @@ class Car {
       fwd*=Math.exp(-10*dt);
     }
     if(Math.abs(fwd)<.10&&throttle===0&&brake===0)fwd=0;
-    // Gravity acts along the surface tangent on every frame. Uphill travel is
-    // slowed, a car without enough traction rolls back, and downhill travel
-    // accelerates naturally. Applying this before the speed clamp also keeps
-    // downhill speed bounded by the vehicle's configured top speed.
-    fwd+=slope.gravityAcceleration*dt;
+
+    // Ground gravity is tangent to the sampled surface only while tyres are in
+    // contact. Once airborne, world gravity acts vertically in the suspension
+    // integrator and the ground beneath the car no longer pulls it along a hill.
+    fwd+=slope.gravityAcceleration*groundedFraction*dt;
     const maxSpeed=this.spec.topSpeed/3.6*surfaceInfo.speed*(boost?1.045:1);
     const reverseMax=Math.min(18,this.spec.topSpeed/3.6*.24);
     fwd=clamp(fwd,-reverseMax,maxSpeed);
-    const drag=surfaceInfo.rolling+Math.abs(fwd)*.00055;
-    fwd*=Math.exp(-drag*dt);
+    const airSpeed=Math.hypot(fwd,side);
+    const velocityDrag=Math.exp(-(surfaceInfo.rolling*groundedFraction+.00055*airSpeed)*dt);
+    fwd*=velocityDrag;
+    side*=velocityDrag;
 
-    // Bicycle-model steering: turn radius grows naturally with speed; no artificial lane magnet.
+    // Dynamic bicycle model: the front and rear tyres build lateral force from
+    // slip angle. Their force difference produces yaw acceleration, while the
+    // body keeps its angular momentum instead of being assigned a turn rate
+    // directly from the steering wheel.
     this.steer=damp(this.steer,steer,10,dt);
-    const steerAngle=lerp(.43,.062,clamp(speed/58,0,1));
-    const wheelBase=2.72;
-    const handlingFactor=clamp(this.spec.handling/8.8,.76,1.14);
-    let yawRate=(fwd/wheelBase)*Math.tan(this.steer*steerAngle*handlingFactor);
-    const understeer=clamp(1-(speed/58)*Math.max(0,1-grip)*.68,.58,1.02);
-    yawRate*=understeer;
-    if(handbrake&&speed>6)yawRate*=1.18;
-    yawRate=clamp(yawRate,-.92,.92);
-    // Preserve the velocity vector in world space while the chassis rotates, then
-    // project it into the new vehicle frame. This creates natural slip/yaw inertia.
+    const wheelBase=2.72,frontArm=wheelBase*.52,rearArm=wheelBase-frontArm;
+    const tyreSpeed=Math.abs(fwd),speedFactor=clamp(tyreSpeed/2.5,0,1);
+    const steeringAngle=this.steer*lerp(.43,.062,clamp(tyreSpeed/58,0,1));
+    const travelSign=fwd<-.2?-1:1;
+    let yawVelocity=clamp((Number.isFinite(this.yawRate)?this.yawRate:0)+(Number.isFinite(this.collisionYawRate)?this.collisionYawRate:0),-1.8,1.8);
+    this.collisionYawRate=0;
+    const speedForSlip=Math.max(1.5,tyreSpeed);
+    const frontSlip=Math.atan2(side+frontArm*yawVelocity,speedForSlip)-steeringAngle;
+    const rearSlip=Math.atan2(side-rearArm*yawVelocity,speedForSlip);
+    const corneringStiffness=this.spec.mass*52*speedFactor;
+    const rearGripScale=handbrake?.34:1;
+    const frontForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.frontShare*groundedFraction;
+    const rearForceLimit=this.spec.mass*slope.normalAcceleration*grip*axleLoads.rearShare*groundedFraction*rearGripScale;
+    const frontLateralForce=clamp(-corneringStiffness*axleLoads.frontShare*frontSlip*travelSign,-frontForceLimit,frontForceLimit);
+    const rearLateralForce=clamp(-corneringStiffness*axleLoads.rearShare*rearSlip*travelSign,-rearForceLimit,rearForceLimit);
+    side+=(frontLateralForce+rearLateralForce)/this.spec.mass*dt;
+    side+=slope.lateralGravityAcceleration*groundedFraction*dt;
+    if(handbrake&&tyreSpeed>7){side+=this.steer*tyreSpeed*.075*dt;fwd*=1-.045*dt;}
+
+    const yawInertia=Math.max(1000,this.spec.mass*(this.suspensionSetup.length**2+this.suspensionSetup.width**2)/12);
+    const yawTorque=frontArm*frontLateralForce-rearArm*rearLateralForce;
+    yawVelocity+=yawTorque/yawInertia*dt;
+    yawVelocity=clamp(yawVelocity,-1.8,1.8);
+    yawVelocity*=Math.exp(-(groundedFraction>0?.12:.22)*dt);
     const velocityX=f0[0]*fwd+r0[0]*side,velocityZ=f0[1]*fwd+r0[1]*side;
-    yawRate=clamp(yawRate+this.collisionYawRate,-1.25,1.25);
-    this.collisionYawRate*=Math.exp(-3.0*dt);
-    this.yaw+=yawRate*dt;
+    this.yaw+=yawVelocity*dt;
+    this.yawRate=yawVelocity;
     const f=[Math.sin(this.yaw),-Math.cos(this.yaw)],r=[Math.cos(this.yaw),Math.sin(this.yaw)];
     fwd=velocityX*f[0]+velocityZ*f[1];side=velocityX*r[0]+velocityZ*r[1];
-
-    // Tire lateral force is friction-limited. Handbrake deliberately reduces rear-axle grip.
-    const lateralGrip=grip*(handbrake?.34:1);
-    const lateralDamping=handbrake?1.7:lerp(3.2,7.8,clamp(lateralGrip,0,1));
-    side+=slope.lateralGravityAcceleration*dt;
-    const lateralForceLimit=slope.normalAcceleration*lateralGrip;
-    const lateralDelta=clamp(-side,-lateralForceLimit*dt,lateralForceLimit*dt);
-    side+=lateralDelta;
-    side*=Math.exp(-lateralDamping*dt);
-    if(handbrake&&speed>7){side+=this.steer*speed*.075*dt;fwd*=1-.045*dt;}
-    // No positional or heading correction pulls the car back onto the road.
+    this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
+    this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
+    this.vx=f[0]*fwd+r[0]*side;this.vz=f[1]*fwd+r[1]*side;
     const slipAngle=Math.atan2(side,Math.max(1,Math.abs(fwd)));
     this.lateralG=clamp((side-(this.sideSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
     this.longitudinalG=clamp((fwd-(this.forwardSpeed||0))/Math.max(dt,.001)/9.81,-2.5,2.5);
@@ -2733,7 +2749,7 @@ class Car {
     renderer.drawMesh(this.visual.details, base,{receiveShadow:false});
     renderer.drawMesh(this.visual.lights, base,{receiveShadow:false});
     for (const side of [-1, 1]) for (const axle of [-1, 1]) {
-      const x=side*.94,z=axle*1.43,steerAngle=axle<0?this.steer*.42:0;
+      const x=side*.86,z=axle*1.43,steerAngle=axle<0?this.steer*.42:0;
       const compressionIndex=(axle<0?2:0)+(side>0?1:0);
       const localWheelY=(this.visual.wheelRadius||.405)+.015+(this.wheelCompression?.[compressionIndex]||0);
       // Wheels are children of the same body transform (including pitch and roll).
@@ -2867,8 +2883,14 @@ __factories["src/vehicles/slope-physics.js"] = function(module, exports, __requi
  * Positive longitudinal grade means the surface rises in front of the vehicle.
  */
 const GRAVITY = 9.81;
+const VEHICLE_WHEELBASE = 2.72;
+const VEHICLE_CG_HEIGHT = 0.55;
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
 const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
-const VEHICLE_CONTACT_HALF_WIDTH = 0.94;
+const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 
 function sampleHeight(world, x, z, yaw) {
   let height;
@@ -2925,6 +2947,31 @@ function sampleVehicleSlope(
 }
 
 /**
+ * Estimate axle normal-load distribution on an incline, including longitudinal
+ * weight transfer from acceleration/braking. AWD can use both axle loads;
+ * single-axle drivetrains are limited to the load on their driven axle.
+ */
+function vehicleAxleLoadDistribution(spec, slope, longitudinalAcceleration = 0) {
+  const grade = Number.isFinite(slope?.grade) ? slope.grade : 0;
+  const acceleration = Number.isFinite(longitudinalAcceleration)
+    ? clamp(longitudinalAcceleration, -15, 15)
+    : 0;
+  const slopeTransfer = grade * VEHICLE_CG_HEIGHT / VEHICLE_WHEELBASE;
+  const accelerationTransfer = acceleration * VEHICLE_CG_HEIGHT / (VEHICLE_WHEELBASE * GRAVITY);
+  const frontShare = clamp(0.52 - slopeTransfer - accelerationTransfer, 0.12, 0.88);
+  const rearShare = 1 - frontShare;
+  const layout = String(spec?.drive || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const drivenShare = layout.includes('AWD') || layout.includes('4WD') || layout.includes('4X4')
+    ? 0.88
+    : layout === 'FWD' || layout.includes('FRONT')
+      ? frontShare
+      : layout === 'RWD' || layout.includes('REAR')
+        ? rearShare
+        : 0.68;
+  return { frontShare, rearShare, drivenShare };
+}
+
+/**
  * Return tyre-limited acceleration. driveFactor is the share of total tyre
  * normal load available to the driven axle(s); braking uses the default 1.
  */
@@ -2943,6 +2990,7 @@ const VEHICLE_SLOPE_CONSTANTS = Object.freeze({
 module.exports.VEHICLE_CONTACT_HALF_LENGTH = VEHICLE_CONTACT_HALF_LENGTH;
 module.exports.VEHICLE_CONTACT_HALF_WIDTH = VEHICLE_CONTACT_HALF_WIDTH;
 module.exports.sampleVehicleSlope = sampleVehicleSlope;
+module.exports.vehicleAxleLoadDistribution = vehicleAxleLoadDistribution;
 module.exports.availableLongitudinalTraction = availableLongitudinalTraction;
 module.exports.VEHICLE_SLOPE_CONSTANTS = VEHICLE_SLOPE_CONSTANTS;
 
@@ -2964,7 +3012,7 @@ function visualFor(gl, spec) {
 }
 
 const VEHICLE_STATE_FIELDS = [
-  'y','yaw','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh',
+  'y','yaw','yawRate','collisionYawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh',
   'wheelSpin','steer','pitch','roll','verticalVelocity','pitchVelocity','rollVelocity','gear','rpm',
   'driftPoints','driftTimer','collisionImpulse','collisionTimer'
 ];
@@ -3366,15 +3414,16 @@ module.exports.buildVehicleDetailMesh = buildVehicleDetailMesh;
 __factories["src/vehicles/vehicle-suspension.js"] = function(module, exports, __require) {
 const GRAVITY = 9.81;
 const WHEELBASE_HALF = 1.43;
-const TRACK_HALF = 0.94;
+const TRACK_HALF = 0.86;
 const BODY_MOUNT_Y = 0.62;
-const REST_WHEEL_CENTER_Y = 0.42;
+const REST_WHEEL_CENTER_Y = 0.375;
 const MAX_BUMP_TRAVEL = 0.18;
 const MAX_DROOP_TRAVEL = 0.18;
 const SPRING_RATE = 30000;
 const BUMP_STOP_RATE = 105000;
 const DROOP_STOP_RATE = 52000;
-const DROOP_STOP_MAX_FACTOR = 1.6;
+const DROOP_STOP_MAX_FACTOR = 0.12;
+const AIR_VERTICAL_DRAG = 0.0038;
 const CONTACT_SKIN = 0.018;
 const WHEEL_CONTACT_SKIN = 0.002;
 
@@ -3598,20 +3647,34 @@ function stepFourWheelSuspension(car, world, dt, setup = {}) {
   car.wheelCompression = compression.slice();
   car.wheelSurfaceHeights = groundHeights.slice();
 
-  const verticalAcceleration = totalVerticalForce / mass - GRAVITY;
-  car.verticalVelocity = Math.max(-18, Math.min(18, finite(car.verticalVelocity) + verticalAcceleration * step));
+  const verticalSpeed = finite(car.verticalVelocity);
+  // There is no artificial low terminal-speed clamp or lift. Quadratic air drag
+  // gives a believable terminal fall speed while preserving full gravity.
+  const verticalAcceleration = totalVerticalForce / mass - GRAVITY
+    - AIR_VERTICAL_DRAG * verticalSpeed * Math.abs(verticalSpeed);
+  car.verticalVelocity = Math.max(-60, Math.min(35, verticalSpeed + verticalAcceleration * step));
   car.y = finite(car.y) + car.verticalVelocity * step;
 
   car.pitchVelocity = finite(car.pitchVelocity) + pitchTorque / inertia.pitch * step;
   car.rollVelocity = finite(car.rollVelocity) + rollTorque / inertia.roll * step;
-  // Springs and dampers supply the main response; mild chassis damping removes
-  // residual angular energy without forcing the body to a terrain-following pose.
-  car.pitchVelocity *= Math.exp(-3.2 * step);
-  car.rollVelocity *= Math.exp(-3.8 * step);
-  car.pitch = Math.max(-1.12, Math.min(1.12, pitch + car.pitchVelocity * step));
-  car.roll = Math.max(-0.96, Math.min(0.96, roll + car.rollVelocity * step));
-  if (Math.abs(car.pitch) >= 1.12) car.pitchVelocity = 0;
-  if (Math.abs(car.roll) >= 0.96) car.rollVelocity = 0;
+  // Grounded suspension damps body oscillation. In free flight, angular momentum
+  // is retained and only weak aerodynamic damping acts on pitch and roll.
+  const contactRatio = groundedWheels / VEHICLE_WHEEL_MOUNTS.length;
+  car.pitchVelocity *= Math.exp(-(0.22 + 2.98 * contactRatio) * step);
+  car.rollVelocity *= Math.exp(-(0.22 + 3.58 * contactRatio) * step);
+  const nextPitch = pitch + car.pitchVelocity * step;
+  const nextRoll = roll + car.rollVelocity * step;
+  // Grounded contact keeps the chassis within its stable support envelope.
+  // In free flight, however, orientation is not clamped: a car may continue
+  // pitching/rolling from an impact or launch until external forces act on it.
+  car.pitch = groundedWheels > 0
+    ? Math.max(-1.12, Math.min(1.12, nextPitch))
+    : nextPitch;
+  car.roll = groundedWheels > 0
+    ? Math.max(-0.96, Math.min(0.96, nextRoll))
+    : nextRoll;
+  if (groundedWheels > 0 && Math.abs(car.pitch) >= 1.12) car.pitchVelocity = 0;
+  if (groundedWheels > 0 && Math.abs(car.roll) >= 0.96) car.rollVelocity = 0;
 
   car.suspensionTelemetry = {
     groundedWheels,
@@ -3751,6 +3814,8 @@ const VEHICLE_SUSPENSION_CONSTANTS = Object.freeze({
   maxDroopTravel: MAX_DROOP_TRAVEL,
   springRate: SPRING_RATE,
   droopStopRate: DROOP_STOP_RATE,
+  droopStopMaxFactor: DROOP_STOP_MAX_FACTOR,
+  airVerticalDrag: AIR_VERTICAL_DRAG,
   contactSkin: CONTACT_SKIN
 });
 module.exports.VEHICLE_WHEEL_MOUNTS = VEHICLE_WHEEL_MOUNTS;
