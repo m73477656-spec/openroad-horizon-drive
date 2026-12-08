@@ -419,7 +419,7 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
       // generate a full tyre force and pivot around its centre. Blend the
       // lateral response in with forward wheel speed; longitudinal traction
       // and braking remain available from rest.
-      const lowSpeedCornering = clamp(Math.abs(wheelForwardSpeed) / 2.5, 0, 1);
+      const lowSpeedCornering = clamp(Math.hypot(wheelForwardSpeed, wheelRightSpeed) / 2.5, 0, 1);
       let lateralForce = -frictionLimit * magicFormula(slipAngle, 7.8 * tuning.handling, 1.34, -1.55)
         * signOr(wheelForwardSpeed) * lowSpeedCornering;
       const combined = frictionLimit > 1e-5
