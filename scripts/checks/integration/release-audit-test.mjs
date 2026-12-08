@@ -31,18 +31,30 @@ const rendererSource=await read(new URL('../../../src/rendering/renderer.js',imp
 assert.ok(rendererSource.includes("new URLSearchParams(globalThis.location?.search||'').get('shadow')")&&rendererSource.includes('[512,1024,1536,2048].includes(shadowParam)?shadowParam:1536'),'shadow resolution query must accept only supported sizes and default to 1536');
 const car=await read(new URL('../../../src/vehicles/car.js',import.meta.url),'utf8');
 const suspension=await read(new URL('../../../src/vehicles/vehicle-suspension.js',import.meta.url),'utf8');
-assert.ok(car.includes('stepFourWheelSuspension(this,world,dt,this.suspensionSetup)')&&car.includes('resolveChassisTerrainContacts(this,world,dt,this._chassisGroundPoints)'),
-  'vehicle update must integrate per-wheel suspension and chassis terrain contacts');
-assert.ok(suspension.includes('world?.surfaceHeightAt')&&suspension.includes('createChassisGroundProbePoints')&&suspension.includes('VEHICLE_WHEEL_MOUNTS'),
-  'suspension and underbody contacts must use the shared road/terrain surface with four wheel anchors');
-const slopePhysics=await read(new URL('../../../src/vehicles/slope-physics.js',import.meta.url),'utf8');
 const vehiclePhysics=await read(new URL('../../../src/vehicles/vehicle-physics.js',import.meta.url),'utf8');
-assert.ok(suspension.includes('WHEELBASE_HALF = 1.43')&&suspension.includes('TRACK_HALF = 0.86')
-  &&slopePhysics.includes('VEHICLE_CONTACT_HALF_LENGTH = 1.43')
-  &&slopePhysics.includes('VEHICLE_CONTACT_HALF_WIDTH = 0.86')
-  &&vehiclePhysics.includes('WHEELBASE = 2.86')&&vehiclePhysics.includes('TRACK_WIDTH = 1.72'),
-  'suspension, tyre model and contact geometry must share wheelbase and track dimensions');
-assert.ok(car.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed collision movement must be substepped');
+const tireModel=await read(new URL('../../../src/vehicles/vehicle-tire-model.js',import.meta.url),'utf8');
+const powertrain=await read(new URL('../../../src/vehicles/vehicle-powertrain.js',import.meta.url),'utf8');
+assert.ok(car.includes('stepVehicleDynamics(this,dt,input,world,frameEnvironment)'),
+  'Car.update must delegate the complete physical step to one solver');
+assert.ok(!car.includes('stepFourWheelSuspension')&&!car.includes('resolveChassisTerrainContacts'),
+  'Car.update must not run a second suspension/contact integrator after vehicle dynamics');
+assert.ok(suspension.includes('VEHICLE_WHEEL_MOUNTS')&&suspension.includes('createChassisGroundProbePoints')
+  &&suspension.includes('transformVehiclePoint'),
+  'the suspension geometry module must define four physical wheel anchors and chassis probes');
+assert.ok(vehiclePhysics.includes('FIXED_TIMESTEP = 1 / 120')
+  &&vehiclePhysics.includes('car._physicsAccumulator')
+  &&vehiclePhysics.includes('SPRING_DAMPING')
+  &&vehiclePhysics.includes('applyForceAtPoint')
+  &&vehiclePhysics.includes('collisionSweep')&&vehiclePhysics.includes('car.yawRate = finite(car.yawRate) + finite(car.collisionYawRate)'),
+  'the fixed-step solver must integrate suspension, rigid-body forces and swept collisions together');
+assert.ok(!vehiclePhysics.includes('yawRateLimit')&&!vehiclePhysics.includes('coastDeceleration')
+  &&!vehiclePhysics.includes('grounded yaw'),
+  'the live solver must not contain artificial yaw-rate clamps or synthetic coast-braking forces');
+assert.ok(tireModel.includes('evaluateTireForces')&&tireModel.includes('utilization')
+  &&powertrain.includes('engineTorqueAtRPM')&&powertrain.includes('shiftAutomaticGear'),
+  'tyres and the engine/transmission must have dedicated coupled models');
+assert.ok(sw.includes('./src/vehicles/vehicle-tire-model.js')&&sw.includes('./src/vehicles/vehicle-powertrain.js'),
+  'the Service Worker app shell must cache all new browser modules');
 const main=await read(new URL('../../../src/app/main.js',import.meta.url),'utf8');
 const uploadBudget=await read(new URL('../../../src/world/upload-budget.js',import.meta.url),'utf8');
 assert.ok(main.includes('freeLook')&&main.includes('requestPointerLock({unadjustedMovement:false})')&&main.includes('pointerlockchange')&&main.includes('orbitFallback')&&main.includes('onStart:()=>{started=true;paused=false;ui.hideWelcome();requestGamePointerLock();'),'game start must capture the pointer and Tab free look must retain the fallback');
@@ -53,7 +65,7 @@ assert.ok(main.includes("if(input.consume('pause'))togglePause()")&&main.include
 assert.ok(!main.includes('event.button!==2')&&!main.includes('contextmenu'),'RMB-based orbit and context-menu interception must be removed');
 assert.ok(main.includes('car.wheelSpin=0')&&main.includes('car.steer=0')&&main.includes('car.wheelCompression=[0,0,0,0]'),'showcase vehicle must reset wheel spin, steering and suspension when returning to menu');
 const vehicleCache=await read(new URL('../../../src/vehicles/vehicle-cache.js',import.meta.url),'utf8');
-assert.ok(main.includes('copyVehicleState(new Car(spec,visualFor(gl,spec),old.x,old.z),old)')&&vehicleCache.includes("'y','yaw','yawRate','collisionYawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh'")&&vehicleCache.includes('next.wheelCompression = [...old.wheelCompression]')&&vehicleCache.includes('next.wheelSurfaceHeights = [...old.wheelSurfaceHeights]'),'vehicle selection must preserve full dynamic state and suspension arrays');
+assert.ok(main.includes('copyVehicleState(new Car(spec,visualFor(gl,spec),old.x,old.z),old)')&&vehicleCache.includes("'y','yaw','yawRate','collisionYawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh'")&&vehicleCache.includes("'_physicsAccumulator'")&&vehicleCache.includes('next.wheelCompression = [...(old.wheelCompression || [0,0,0,0])]')&&vehicleCache.includes('next.wheelSurfaceHeights = [...(old.wheelSurfaceHeights || [0,0,0,0])]'),'vehicle selection must preserve full dynamic state and suspension arrays');
 assert.ok(world.includes('segmentIntersectsAabb')&&world.includes('Liang–Barsky'),'minimap road visibility must clip line segments against the view AABB');
 assert.ok(main.includes('car.wheelSpin=0;car.steer=0;car.pitch=car.roll=0;'),'showcase animation must remain stationary while menu is open');
 assert.ok(main.includes('ui.onClose=()=>{if(!started)return;paused=false;ui.hidePause();garageWasPause=false;requestGamePointerLock();}'),'closing the garage must restore gameplay pointer lock after hiding the garage');
@@ -84,9 +96,9 @@ const carSource=await read(new URL('../../../src/vehicles/car.js',import.meta.ur
 assert.ok(carSource.includes('steerAngle=axle<0?'),'front axle (negative local Z) must receive steering angle');
 assert.ok(carSource.includes("wheelRadius:design==='rally'?.38:.36"),'wheel mounting height must account for tire radius per design');
 assert.ok(carSource.includes('return mul(T, mul(RY, RX))'),'wheel steering must use Y yaw followed by X axle spin');
-assert.ok(carSource.includes('stepFourWheelSuspension(this,world,dt,this.suspensionSetup)')&&suspension.includes('surfaceHeightAt'),'each suspension contact must sample the rendered surface');
-assert.ok(carSource.includes('Math.ceil(travelDistance/(1.72*.55))'),'high-speed movement must use swept collision substeps');
-assert.ok(suspension.includes('requiredLocalCenter')&&suspension.includes('resolveChassisTerrainContacts')&&suspension.includes('CONTACT_SKIN'),'wheel support and underbody must be corrected against the ground');
+assert.ok(carSource.includes('stepVehicleDynamics(this,dt,input,world,frameEnvironment)')&&vehiclePhysics.includes('wheelPositions.map(point => surfaceHeight(world, point.x, point.z, car.yaw))')&&vehiclePhysics.includes('surfaces[index] = surfaceInfo(world, wheelPosition.x, wheelPosition.z, car.yaw)'),'all wheel contact forces must sample the shared world surface inside the fixed-step solver');
+assert.ok(vehiclePhysics.includes('collisionSweep')&&vehiclePhysics.includes('Math.ceil(distance / 0.55)'),'high-speed movement must use swept collision substeps');
+assert.ok(vehiclePhysics.includes('UNDERBODY_STIFFNESS')&&vehiclePhysics.includes('chassisContactStats'),'underbody contact must be integrated as a physical force');
 const smoke=await read(new URL('../integration/smoke-test.mjs',import.meta.url),'utf8');
 assert.ok(smoke.includes('rallyTransitionCar')&&smoke.includes('wheelRadiiTested:[.36,.38]'),'dynamic wheel transition test must cover standard and rally tire radii');
 const effects=await read(new URL('../../../src/world/effects.js',import.meta.url),'utf8');
@@ -106,7 +118,7 @@ assert.ok(renderer.includes('this.shadowFrame%3===0')&&renderer.includes('if(!th
 assert.ok(!renderer.includes('if(chunk._stale)continue'),'retained stale sectors must remain renderable until hysteresis eviction');
 assert.ok(noise.includes('terrainClimateCache')&&noise.includes('terrainClimateAtWorld(x,z,worldSeed)')&&noise.includes('const {t,m,r:regionRidge}=climate'),'shared climate samples must avoid duplicate FBM work without changing terrain fields');
 assert.ok(vehicle.includes('stepVehicleDynamics(this,dt,input,world,frameEnvironment)')
-  &&vehiclePhysics.includes('car.surface = surface.type')
+  &&vehiclePhysics.includes('car.surface = surfaces.reduce')
   &&vehicle.includes('const finalSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw)')
   &&!vehicle.includes('this.surface=world.surfaceAt(this.x,this.z,this.yaw)'),
   'Car.update must delegate tyre forces to the new four-wheel solver and refresh the final surface label for effects');

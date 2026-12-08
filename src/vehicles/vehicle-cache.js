@@ -15,18 +15,18 @@ export function visualFor(gl, spec) {
 }
 
 const VEHICLE_STATE_FIELDS = [
-  'y','yaw','yawRate','collisionYawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh',
+  'y','yaw','yawRate','collisionYawRate','nitro','vx','vz','forwardSpeed','sideSpeed','speedKmh','_physicsAccumulator',
   'wheelSpin','steer','steeringAngle','pitch','roll','verticalVelocity','pitchVelocity','rollVelocity',
-  'gear','rpm','engineRPM','_shiftTimer','_physicsInitialized','collisionImpulse','collisionTimer'
+  'gear','rpm','engineRPM','_shiftTimer','_physicsInitialized','collisionImpulse','collisionTimer','airDrag','downforce','tractionControl','absActive'
 ];
 
 export function copyVehicleState(next, old) {
   for (const key of VEHICLE_STATE_FIELDS) next[key] = old[key];
-  for (const key of ['wheelAngularSpeed','wheelSlipRatio','wheelSlipAngle','wheelNormalLoads','wheelLongitudinalForces','wheelLateralForces','wheelSteeringAngles']) {
+  for (const key of ['wheelAngularSpeed','wheelSlipRatio','wheelSlipAngle','_tireNormalLoadFilter','wheelNormalLoads','wheelLongitudinalForces','wheelLateralForces','wheelSteeringAngles']) {
     next[key] = [...(old[key] || [0,0,0,0])];
   }
-  next.wheelCompression = [...old.wheelCompression];
-  next.wheelSurfaceHeights = [...old.wheelSurfaceHeights];
+  next.wheelCompression = [...(old.wheelCompression || [0,0,0,0])];
+  next.wheelSurfaceHeights = [...(old.wheelSurfaceHeights || [0,0,0,0])];
   next._suspensionCompression = [...(old._suspensionCompression||old.wheelCompression)];
   next._suspensionInitialized = old._suspensionInitialized===true;
   next.suspensionTelemetry = {...(old.suspensionTelemetry||{})};

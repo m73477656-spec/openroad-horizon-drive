@@ -1,10 +1,22 @@
-## v0.17.1 — восстановлены плавный запуск и замедление накатом
-- Устранено чрезмерное вращение кузова на старте: боковая сила шин плавно нарастает вместе с результирующей скоростью в пятне контакта; ограничение скорости рыскания ослабевает по мере разгона, сохраняя манёвренность на дорожной скорости.
-- Возвращено умеренное сопротивление силовой установки накатом в продольном балансе кузова. Оно учитывает долю колёс с контактом и ограничено небольшим резервом сцепления; гравитация на спуске продолжает действовать.
-- Исправлена интеграция колёсных тормозов на малой скорости: тормозной момент больше не переворачивает знак угловой скорости колеса.
-- Статические столкновения со зданиями используют фактическую прямоугольную площадь, а не увеличенную описанную окружность; устранены ложные невидимые стены у дорог.
-- Добавлены регрессии на старт с полным рулём, остановку после отпускания газа и ускорение под действием силы тяжести на спуске.
-- Версия релиза и namespace Service Worker обновлены до v0.17.1.
+## v0.18.1 — progressive tyres and sharper vehicle response
+- Replaced the steep hyperbolic-tangent lateral-force response with a smooth Pacejka-style curve. Its initial cornering stiffness is load-scaled to 8–12 × normal load per radian while preserving the combined-slip friction ellipse.
+- Added 0.4 m tyre relaxation length and a 45 ms filter on the load presented to the tyre model. Suspension spring/damper forces and rigid-body weight transfer remain physical and unfiltered.
+- Kept 9.81 m/s² gravity, zero tyre force for airborne wheels, neutral clear-weather grip and the existing 0.12 traction-control threshold; these were already correct.
+- Increased engine torque by 18%, reduced engine-braking torque and asphalt rolling resistance, and shortened automatic shift interruption.
+- Allowed throttle with the rear handbrake and prevented traction control from suppressing deliberate handbrake turns. Nitro now adds 35.7–48.3% torque for about 3.6 seconds.
+- Added speed-aware steering response plus acceleration lag, subtle high-speed camera vibration and stronger speed/boost FOV feedback.
+- Added dedicated regressions for tyre stiffness and peak shape, combined grip, asphalt friction, steering response, powertrain calibration and handbrake turns.
+- Scaled wheel rotational inertia with tyre radius squared so larger rally tyres spin at the correct angular speed per metre travelled.
+- Bumped the Service Worker cache namespace to v0.18.1.
+
+## v0.18.0 — rebuilt vehicle physics from first principles
+- Replaced the previous split dynamics pipeline with one fixed 120 Hz rigid-body simulation. The accumulator decouples physical time from browser rendering cadence.
+- Rebuilt four independent suspension contacts. Spring and damper forces create wheel normal loads; braking/acceleration and cornering load transfer emerge from force and moment integration rather than a separate load distributor.
+- Added a dedicated combined-slip tyre model and a separate powertrain model for engine torque, automatic gears, reverse, brakes, ABS and traction control.
+- Integrated gravity on the sampled road plane, aerodynamic drag/downforce, underbody contacts and swept static-prop collision into each fixed physics step.
+- Removed the previous grounded yaw-rate clamp, synthetic coast-braking force and post-movement suspension integration.
+- Replaced standalone dynamics tests with coupled-physics, contact, airborne, slope and frame-rate invariance regressions.
+- Bumped the Service Worker cache namespace to v0.18.0.
 
 ## v0.17.0 — rebuilt four-wheel vehicle dynamics
 - Replaced the previous axle-level tyre/steering calculation with a four-contact rigid-body model. Each wheel now has its own angular velocity, slip ratio, slip angle, normal load, longitudinal force, lateral force, steering angle and brake torque.
