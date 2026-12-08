@@ -113,7 +113,7 @@ advance(launchTurnCar, flatWorld(), {
 assert.ok(launchTurnCar.forwardSpeed > 6,
   'a full-steer launch must still accelerate instead of locking the drivetrain');
 assert.ok(Math.abs(launchTurnCar.yaw) < 0.45,
-  `low-speed steering must not spin the car in place (yaw=${(launchTurnCar.yaw * 180 / Math.PI).toFixed(1)} degrees)`);
+  `low-speed steering must not spin the car in place (yaw=${(launchTurnCar.yaw * 180 / Math.PI).toFixed(1)} degrees, speed=${launchTurnCar.forwardSpeed.toFixed(2)}m/s, yawRate=${launchTurnCar.yawRate.toFixed(3)}rad/s, sideSpeed=${launchTurnCar.sideSpeed.toFixed(2)}m/s)`);
 assert.ok(Math.abs(launchTurnCar.yawRate) <= 0.36,
   'grounded yaw rate must remain bounded while the car is launching');
 

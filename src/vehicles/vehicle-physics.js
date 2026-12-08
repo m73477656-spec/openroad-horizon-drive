@@ -488,6 +488,16 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     const maxForward = Math.max(0, finite(car.spec?.topSpeed, 320) / 3.6 * 1.08);
     forwardSpeed = clamp(forwardSpeed, -18, maxForward);
     sideSpeed = clamp(sideSpeed, -45, 45);
+    if (groundCount > 0) {
+      // Keep yaw response restrained during launch, but let the limit open
+      // rapidly above urban speeds so the vehicle retains road-speed authority.
+      const rollingSpeed = Math.abs(forwardSpeed);
+      const yawRateLimit = Math.min(
+        3.2,
+        0.025 + rollingSpeed * 0.0125 + Math.max(0, rollingSpeed - 18) * 0.12
+      );
+      yawRate = clamp(yawRate, -yawRateLimit, yawRateLimit);
+    }
     yawRate = clamp(yawRate, -3.2, 3.2);
     car.yaw = finite(car.yaw) + yawRate * step;
     const forwardX = Math.sin(car.yaw);
