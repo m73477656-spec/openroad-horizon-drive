@@ -286,11 +286,14 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   let rearLateralForce = 0;
   let wheelForceTelemetry = [];
 
+  // VehicleCollisionSystem emits an angular velocity impulse between fixed
+  // steps. Consume it once into the rigid body's persistent yaw velocity.
+  car.yawRate = finite(car.yawRate) + finite(car.collisionYawRate);
+  car.collisionYawRate = 0;
   const omegaWorld = add(
-    add(scale(basis.right, finite(car.pitchVelocity)), [0, -finite(car.yawRate) - finite(car.collisionYawRate), 0]),
+    add(scale(basis.right, finite(car.pitchVelocity)), [0, -finite(car.yawRate), 0]),
     scale(basis.back, finite(car.rollVelocity))
   );
-  car.collisionYawRate = 0;
 
   for (let index = 0; index < VEHICLE_WHEEL_MOUNTS.length; index++) {
     const mount = VEHICLE_WHEEL_MOUNTS[index];

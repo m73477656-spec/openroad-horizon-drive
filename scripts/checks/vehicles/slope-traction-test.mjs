@@ -54,6 +54,12 @@ const rwd = CARS.find(spec => spec.drive === 'RWD' && spec.power > 450);
 const electric = CARS.find(spec => /электро/i.test(spec.type || ''));
 assert.ok(rwd && electric);
 
+const impactImpulseCar = carOnFlat(rwd);
+impactImpulseCar.collisionYawRate = 0.55;
+impactImpulseCar.update(1 / 120, idle, flatWorld());
+assert.ok(impactImpulseCar.yawRate > 0.5 && impactImpulseCar.yaw > 0,
+  'a collision angular impulse must rotate the chassis through the fixed-step integrator');
+
 const staticCar = carOnFlat(rwd);
 advance(staticCar, flatWorld(), idle, 300);
 assert.ok(Math.abs(staticCar.y - 11.985) < 0.06);

@@ -45,7 +45,7 @@ assert.ok(vehiclePhysics.includes('FIXED_TIMESTEP = 1 / 120')
   &&vehiclePhysics.includes('car._physicsAccumulator')
   &&vehiclePhysics.includes('SPRING_DAMPING')
   &&vehiclePhysics.includes('applyForceAtPoint')
-  &&vehiclePhysics.includes('collisionSweep'),
+  &&vehiclePhysics.includes('collisionSweep')&&vehiclePhysics.includes('car.yawRate = finite(car.yawRate) + finite(car.collisionYawRate)'),
   'the fixed-step solver must integrate suspension, rigid-body forces and swept collisions together');
 assert.ok(!vehiclePhysics.includes('yawRateLimit')&&!vehiclePhysics.includes('coastDeceleration')
   &&!vehiclePhysics.includes('grounded yaw'),
