@@ -70,7 +70,8 @@ const drop = world((x, z) => {
 });
 const dropCar = makeCar();
 advance(dropCar, drop, 90);
-assert.ok(dropCar.suspensionTelemetry.groundedWheels < 4);
+assert.ok(dropCar.suspensionTelemetry.groundedWheels < 4,
+  `drop must unload at least one wheel: grounded=${dropCar.suspensionTelemetry.groundedWheels}, loads=${dropCar.wheelNormalLoads.map(value => Math.round(value)).join('/')}, compression=${dropCar.wheelCompression.map(value => value.toFixed(3)).join('/')}`);
 assert.ok(dropCar.wheelNormalLoads.every(load => load >= 0));
 
 const underbodyCar = makeCar({ y: -0.65 });
