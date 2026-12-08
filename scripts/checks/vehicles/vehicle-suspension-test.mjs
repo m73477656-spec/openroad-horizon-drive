@@ -66,7 +66,7 @@ assert.ok(Number.isFinite(bumpCar.roll) && Math.abs(bumpCar.roll) < 0.6
 
 const drop = world((x, z) => {
   const dx = x + 0.94, dz = z - 1.43;
-  return dx * dx + dz * dz < 0.5 * 0.5 ? -0.55 : 0;
+  return dx * dx + dz * dz < 0.5 * 0.5 ? -1.10 : 0;
 });
 const dropCar = makeCar();
 advance(dropCar, drop, 90);
