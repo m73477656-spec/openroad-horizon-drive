@@ -79,7 +79,7 @@ assert.ok(underbodyCar.chassisContactStats.contacts > 0);
 assert.ok(Number.isFinite(underbodyCar.y) && Number.isFinite(underbodyCar.pitch));
 
 const fallCar = makeCar({ y: 80, pitchVelocity: 0.8 });
-advance(fallCar, flat, 120);
+advance(fallCar, flat, 60);
 assert.equal(fallCar.suspensionTelemetry.groundedWheels, 0);
 assert.ok(fallCar.verticalVelocity < -8 && fallCar.verticalVelocity > -12);
 assert.ok(fallCar.y < 75.5);

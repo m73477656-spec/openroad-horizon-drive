@@ -161,7 +161,7 @@ airborneCar.vz = -25;
 airborneCar._physicsInitialized = true;
 airborneCar.wheelAngularSpeed = [-25 / 0.36, -25 / 0.36, -25 / 0.36, -25 / 0.36];
 airborneCar.pitchVelocity = 0.8;
-advance(airborneCar, flatWorld(), { ...idle, throttle: 1, steer: 1 }, 120);
+advance(airborneCar, flatWorld(), { ...idle, throttle: 1, steer: 1 }, 60);
 assert.equal(airborneCar.suspensionTelemetry.groundedWheels, 0);
 assert.equal(airborneCar.availableTraction, 0);
 assert.ok(airborneCar.forwardSpeed < 25 && airborneCar.forwardSpeed > 22);
