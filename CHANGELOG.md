@@ -6,6 +6,7 @@
 - Allowed throttle with the rear handbrake and prevented traction control from suppressing deliberate handbrake turns. Nitro now adds 35.7–48.3% torque for about 3.6 seconds.
 - Added speed-aware steering response plus acceleration lag, subtle high-speed camera vibration and stronger speed/boost FOV feedback.
 - Added dedicated regressions for tyre stiffness and peak shape, combined grip, asphalt friction, steering response, powertrain calibration and handbrake turns.
+- Scaled wheel rotational inertia with tyre radius squared so larger rally tyres spin at the correct angular speed per metre travelled.
 - Bumped the Service Worker cache namespace to v0.18.1.
 
 ## v0.18.0 — rebuilt vehicle physics from first principles
