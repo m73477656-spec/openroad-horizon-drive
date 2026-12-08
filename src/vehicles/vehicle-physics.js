@@ -475,7 +475,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   car.speedKmh = Math.round(Math.hypot(car.vx, car.vz) * 3.6);
   car.forwardSpeed = localForwardSpeed(car);
   car.sideSpeed = localSideSpeed(car);
-  let residualPenetration = 0;
+  residualPenetration = 0;
   for (const probe of probes) {
     const point = transformVehiclePoint(car, probe);
     residualPenetration = Math.max(residualPenetration,
