@@ -1,4 +1,4 @@
-const CACHE_VERSION='openroad-horizon-v0.17.0';
+const CACHE_VERSION='openroad-horizon-v0.17.1';
 const APP_CACHE=`${CACHE_VERSION}-app`;
 const TEXTURE_CACHE=`${CACHE_VERSION}-textures`;
 const APP_SHELL=[

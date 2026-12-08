@@ -105,6 +105,46 @@ advance(electricCar, flatWorld(), { throttle: 1, brake: 0, steer: 0, handbrake: 
 assert.ok(electricCar.forwardSpeed > 7,
   `single-speed electric cars must produce torque from zero engine RPM (speed=${electricCar.forwardSpeed.toFixed(2)} m/s, rpm=${electricCar.engineRPM.toFixed(0)}, gear=${electricCar.gear})`);
 
+// Full steering at launch must not spin the chassis before it has built road speed.
+const launchTurnCar = carOnFlat(rwd);
+advance(launchTurnCar, flatWorld(), {
+  throttle: 1, brake: 0, steer: 1, handbrake: false, boost: false
+}, 120);
+assert.ok(launchTurnCar.forwardSpeed > 6,
+  'a full-steer launch must still accelerate instead of locking the drivetrain');
+assert.ok(Math.abs(launchTurnCar.yaw) < 0.45,
+  `low-speed steering must not spin the car in place (yaw=${(launchTurnCar.yaw * 180 / Math.PI).toFixed(1)} degrees, speed=${launchTurnCar.forwardSpeed.toFixed(2)}m/s, yawRate=${launchTurnCar.yawRate.toFixed(3)}rad/s, sideSpeed=${launchTurnCar.sideSpeed.toFixed(2)}m/s)`);
+assert.ok(Math.abs(launchTurnCar.yawRate) <= 0.36,
+  'grounded yaw rate must remain bounded while the car is launching');
+
+// Engine braking on the driven axle should slow a grounded car to a stop.
+// The wheel brake torque fades near zero so it cannot make a parked car roll backwards.
+const coastingCar = carOnFlat(rwd);
+coastingCar.vz = -18;
+coastingCar.forwardSpeed = 18;
+advance(coastingCar, flatWorld(), {
+  throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false
+}, 1500);
+assert.ok(Math.abs(coastingCar.forwardSpeed) < 0.2,
+  `a grounded car must settle after throttle release (speed=${coastingCar.forwardSpeed.toFixed(2)} m/s)`);
+
+const downhillWorld = {
+  surfaceHeightAt: (_x, z) => 12 + z * 0.20,
+  heightAt: (_x, z) => 12 + z * 0.20,
+  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1.04, rolling: 0.018, speed: 1 }),
+  surfaceAt: () => 'asphalt',
+  environment: () => ({ grip: 1 }),
+  resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
+};
+const downhillCoast = carOnFlat(rwd);
+downhillCoast.vz = -8;
+downhillCoast.forwardSpeed = 8;
+advance(downhillCoast, downhillWorld, {
+  throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false
+}, 60);
+assert.ok(downhillCoast.forwardSpeed > 8.2,
+  'grounded engine braking must not cancel gravity when coasting downhill');
+
 function roadSpeedCorner(direction) {
   const car = carOnFlat(rwd);
   car.vz = -24;

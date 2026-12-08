@@ -170,9 +170,19 @@ world.update(spawn.x+CHUNK_SIZE,spawn.z);for(let cleanupFrame=0;cleanupFrame<64&
 // Explicit road-departure test: a car starting on an urban street must be able to cross the shoulder without lane-centering snapback.
 const departureWorld=new World(gl);departureWorld.streamRadius=2;departureWorld.setMap('metroplex');const departurePoint=departureWorld.spawnPoint();departureWorld.update(departurePoint.x,departurePoint.z);
 const departureCar=new Car(CARS[0],{},departurePoint.x,departurePoint.z);departureCar.y=departurePoint.y;
-assert.equal(departureWorld.surfaceAt(departureCar.x,departureCar.z),'asphalt');let departureFrame=-1,maxDepartureDistance=0;
-for(let i=0;i<240;i++){departureCar.update(1/60,{throttle:1,brake:0,steer:.18,handbrake:false,boost:false},departureWorld);departureWorld.update(departureCar.x,departureCar.z);const distance=departureWorld.roadDistance(departureCar.x,departureCar.z);maxDepartureDistance=Math.max(maxDepartureDistance,distance);if(departureFrame<0&&distance>8.35)departureFrame=i;}
-assert.ok(departureFrame>=0,`vehicle must leave the road under steering input, got frame ${departureFrame}`);assert.equal(departureCar.surface,departureWorld.surfaceAt(departureCar.x,departureCar.z,departureCar.yaw),'surface label must match the final integrated vehicle position');
+assert.equal(departureWorld.surfaceAt(departureCar.x,departureCar.z),'asphalt');
+let departureFrame=-1,maxDepartureDistance=0,maxDepartureSpeed=0;
+for(let i=0;i<240;i++){
+  departureCar.update(1/60,{throttle:1,brake:0,steer:.18,handbrake:false,boost:false},departureWorld);
+  maxDepartureSpeed=Math.max(maxDepartureSpeed,Math.abs(departureCar.forwardSpeed));
+  departureWorld.update(departureCar.x,departureCar.z);
+  const distance=departureWorld.roadDistance(departureCar.x,departureCar.z);
+  maxDepartureDistance=Math.max(maxDepartureDistance,distance);
+  if(departureFrame<0&&distance>8.35)departureFrame=i;
+}
+assert.ok(departureFrame>=0,
+  `vehicle must leave the road under steering input, got frame ${departureFrame}; maxDistance=${maxDepartureDistance.toFixed(2)}m, maxSpeed=${maxDepartureSpeed.toFixed(2)}m/s, finalYaw=${(departureCar.yaw*180/Math.PI).toFixed(1)}deg`);
+assert.equal(departureCar.surface,departureWorld.surfaceAt(departureCar.x,departureCar.z,departureCar.yaw),'surface label must match the final integrated vehicle position');
 assert.ok(maxDepartureDistance>8.35,'vehicle must physically cross the road boundary even if it later meets another route');departureWorld.dispose();
 // Off-road freedom test: the car must leave asphalt under steering and remain controllable on terrain.
 // This physics-only off-road test samples procedural surfaces directly; chunk streaming is covered separately above.

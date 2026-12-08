@@ -210,9 +210,15 @@ function tyreGrip(surface, weatherGrip, vehicleGrip) {
 function integrateWheelRotation(car, index, driveTorque, brakeTorque, step, radius, longitudinalSpeed) {
   const omega = finite(car.wheelAngularSpeed[index]);
   const oldForce = finite(car.wheelLongitudinalForces[index]);
-  const brakeSign = signOr(omega, signOr(longitudinalSpeed));
+  const brakeSign = Math.abs(omega) > 1e-5
+    ? Math.sign(omega)
+    : (Math.abs(longitudinalSpeed) > 1e-5 ? Math.sign(longitudinalSpeed) : 0);
   const wheelTorque = driveTorque - brakeTorque * brakeSign - oldForce * radius;
-  const next = clamp(omega + wheelTorque / WHEEL_INERTIA * step, -420, 420);
+  let next = clamp(omega + wheelTorque / WHEEL_INERTIA * step, -420, 420);
+  // A brake torque must not reverse a nearly stopped wheel. Without this
+  // static-friction guard, the discrete wheel integrator can flip its sign at
+  // parking speed and inject a small reverse tyre force on every substep.
+  if (brakeTorque > 0 && brakeSign !== 0 && next * brakeSign < 0) next = 0;
   car.wheelAngularSpeed[index] = next;
   return next;
 }
@@ -408,8 +414,14 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
         * (1 - Math.exp(-step / relaxationTime));
       const slipAngle = car.wheelSlipAngle[index];
       let longitudinalForce = frictionLimit * magicFormula(slipRatio, 10.5, 1.65, 0.97);
+      // Slip-angle cornering forces are not reliable at walking speed: the
+      // low-speed kinematic slip estimate otherwise lets a stationary car
+      // generate a full tyre force and pivot around its centre. Blend the
+      // lateral response in with forward wheel speed; longitudinal traction
+      // and braking remain available from rest.
+      const lowSpeedCornering = clamp(Math.hypot(wheelForwardSpeed, wheelRightSpeed) / 2.5, 0, 1);
       let lateralForce = -frictionLimit * magicFormula(slipAngle, 7.8 * tuning.handling, 1.34, -1.55)
-        * signOr(wheelForwardSpeed);
+        * signOr(wheelForwardSpeed) * lowSpeedCornering;
       const combined = frictionLimit > 1e-5
         ? Math.hypot(longitudinalForce / frictionLimit, lateralForce / frictionLimit)
         : 0;
@@ -447,7 +459,21 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     const rolling = Math.max(0, finite(surface.rolling, 0.016)) * totalNormalLoad;
     const rollingForward = speed > 0.05 ? -rolling * forwardSpeed / speed : 0;
     const rollingRight = speed > 0.05 ? -rolling * sideSpeed / speed : 0;
-    const totalForwardForce = sumForwardForce + gravityForward + dragForward + rollingForward;
+    // Grounded engine/rolling resistance acts on the vehicle's longitudinal
+    // motion instead of braking only the driven axle. This avoids the false
+    // forward push that can arise when free-rolling wheels lag behind a sharply
+    // decelerating chassis in the low-speed slip-ratio approximation.
+    const coastActive = throttleInput <= 0.02 && brakeInput <= 0.02
+      && !handbrake && groundCount > 0;
+    const coastDeceleration = coastActive ? 0.65 + Math.abs(forwardSpeed) * 0.035 : 0;
+    const coastForceLimit = Math.min(
+      mass * coastDeceleration * groundFraction,
+      totalNormalLoad * grip * 0.22
+    );
+    const coastForce = Math.abs(forwardSpeed) > 0.05
+      ? -Math.sign(forwardSpeed) * Math.min(coastForceLimit, mass * Math.abs(forwardSpeed) / step)
+      : 0;
+    const totalForwardForce = sumForwardForce + gravityForward + dragForward + rollingForward + coastForce;
     const totalRightForce = sumRightForce + gravityRight + dragRight + rollingRight;
     const previousForward = forwardSpeed;
     const previousSide = sideSpeed;
@@ -462,6 +488,16 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     const maxForward = Math.max(0, finite(car.spec?.topSpeed, 320) / 3.6 * 1.08);
     forwardSpeed = clamp(forwardSpeed, -18, maxForward);
     sideSpeed = clamp(sideSpeed, -45, 45);
+    if (groundCount > 0) {
+      // Keep yaw response restrained during launch, but let the limit open
+      // rapidly above urban speeds so the vehicle retains road-speed authority.
+      const rollingSpeed = Math.abs(forwardSpeed);
+      const yawRateLimit = Math.min(
+        3.2,
+        0.025 + rollingSpeed * 0.0125 + Math.max(0, rollingSpeed - 18) * 0.12
+      );
+      yawRate = clamp(yawRate, -yawRateLimit, yawRateLimit);
+    }
     yawRate = clamp(yawRate, -3.2, 3.2);
     car.yaw = finite(car.yaw) + yawRate * step;
     const forwardX = Math.sin(car.yaw);
