@@ -14,8 +14,6 @@ import {
   POWERTRAIN_CONSTANTS
 } from './vehicle-powertrain.js';
 
-export { magicFormula } from './vehicle-tire-model.js';
-
 const GRAVITY = 9.81;
 const AIR_DENSITY = 1.225;
 const WHEEL_INERTIA = 1.55;
@@ -544,6 +542,12 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   };
   car._lastNormalLoad = totalNormalLoad;
   car._lastAcceleration = acceleration;
+}
+
+export function magicFormula(slip, stiffness, shape, curvature) {
+  const x = clamp(finite(slip), -5, 5) * Math.max(0, finite(stiffness));
+  const curved = x - finite(curvature) * (x - Math.atan(x));
+  return Math.sin(Math.max(0, finite(shape)) * Math.atan(curved));
 }
 
 export function wheelInertiaForRadius(radius) {
