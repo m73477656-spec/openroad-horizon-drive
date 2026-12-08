@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   ackermannSteering,
   steeringResponseRate,
+  wheelInertiaForRadius,
   VEHICLE_DYNAMICS_CONSTANTS
 } from '../../../src/vehicles/vehicle-physics.js';
 import {
@@ -64,6 +65,10 @@ assert.ok(steeringResponseRate(0, 1, 55) < steeringResponseRate(0, 1, 5),
   'steering input must be gentler at high speed');
 assert.ok(steeringResponseRate(0.8, 0, 55) > steeringResponseRate(0, 1, 55),
   'steering return must be faster than steering application');
+const radiusRatio = 0.38 / 0.36;
+const wheelInertiaRatio = wheelInertiaForRadius(0.38) / wheelInertiaForRadius(0.36);
+assert.ok(Math.abs(wheelInertiaRatio - radiusRatio ** 2) < 1e-12,
+  'wheel rotational inertia must scale with the square of tyre radius');
 
 const carSpec = CARS.find(spec => spec.drive === 'RWD' && spec.power > 450);
 assert.ok(carSpec);
