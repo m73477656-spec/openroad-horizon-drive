@@ -2,7 +2,7 @@ import { MeshBuilder } from '../rendering/mesh.js';
 import { clamp, damp, lerp, mat4Multiply, mat4RotateX, mat4RotateY, mat4RotateZ, mat4Translate } from '../core/math.js';
 import { modelMatrix } from '../rendering/renderer.js';
 import { stepVehicleDynamics } from './vehicle-physics.js';
-import { createChassisGroundProbePoints, refreshWheelSuspensionVisuals, resolveChassisTerrainContacts, stepFourWheelSuspension } from './vehicle-suspension.js';
+import { createChassisGroundProbePoints } from './vehicle-suspension.js';
 import { buildVehicleDetailMesh } from './vehicle-geometry.js';
 
 function hexColor(hex) {
@@ -358,7 +358,7 @@ export class Car {
     this.speedKmh = 0; this.surface = 'asphalt'; this.collisionImpulse = 0; this.collisionTimer = 0; this.collisionYawRate = 0;
     this.pitch=0;this.roll=0;this.verticalVelocity=0;this.pitchVelocity=0;this.rollVelocity=0;this.wheelCompression=[0,0,0,0];this.wheelSurfaceHeights=[0,0,0,0];this.lateralG=0;this.longitudinalG=0;
     this.suspensionSetup={...vehicleCollisionDimensions(spec),wheelRadius:visual?.wheelRadius||(carDesignFor(spec)==='rally'?.38:.36)};
-    this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;
+    this._suspensionCompression=[0,0,0,0];this._suspensionInitialized=false;this._physicsAccumulator=0;
     this._chassisGroundPoints=createChassisGroundProbePoints(this.suspensionSetup);
     this.suspensionTelemetry={groundedWheels:0,normalY:1,longitudinalGrade:0,lateralGrade:0,averageCompression:0};
     this.chassisContactStats={contacts:0,maxPenetration:0,residualPenetration:0};
@@ -366,7 +366,7 @@ export class Car {
     this._parkedWheelMatrices=new Array(4);this._parkedWheelMatrixKeys=new Array(4).fill('');
   }
   resetDynamics() {
-    this.vx=this.vz=this.forwardSpeed=this.sideSpeed=this.yawRate=this.collisionYawRate=0;
+    this.vx=this.vz=this.forwardSpeed=this.sideSpeed=this.yawRate=this.collisionYawRate=0;this._physicsAccumulator=0;
     this.wheelSpin=0;this.steer=0;this.steeringAngle=0;
     this.wheelAngularSpeed=[0,0,0,0];this.wheelSlipRatio=[0,0,0,0];this.wheelSlipAngle=[0,0,0,0];
     this.wheelNormalLoads=[0,0,0,0];this.wheelLongitudinalForces=[0,0,0,0];this.wheelLateralForces=[0,0,0,0];this.wheelSteeringAngles=[0,0,0,0];
@@ -386,30 +386,9 @@ export class Car {
     this.slopeAngle=this.slopeGrade=this.slopeLateralGrade=this.slopeTotalAngle=this.slopeGravityAcceleration=0;
   }
   update(dt,input,world,frameEnvironment=null){
-    dt=Math.min(Math.max(0,Number.isFinite(dt)?dt:1/60),.04);
+    dt=Math.min(Math.max(0,Number.isFinite(dt)?dt:1/60),.25);
     if(dt<=0)return;
-    const startX=this.x,startZ=this.z;
     stepVehicleDynamics(this,dt,input,world,frameEnvironment);
-
-    // Sweep the complete translated footprint so fast vehicles cannot tunnel
-    // through narrow world props between fixed physics substeps.
-    if(typeof world?.resolveVehicleCollision==='function'){
-      const travelX=this.x-startX,travelZ=this.z-startZ;
-      const travelDistance=Math.hypot(travelX,travelZ);
-      const collisionSteps=clamp(Math.ceil(travelDistance/(1.72*.55)),1,10);
-      let collision={x:this.x,z:this.z,vx:this.vx,vz:this.vz,hit:false,impact:0,type:''};
-      for(let index=1;index<=collisionSteps;index++){
-        const fraction=index/collisionSteps;
-        collision=world.resolveVehicleCollision(
-          startX+travelX*fraction,startZ+travelZ*fraction,this.vx,this.vz,1.72
-        )||collision;
-        if(collision.hit)break;
-      }
-      this.x=collision.x;this.z=collision.z;this.vx=collision.vx;this.vz=collision.vz;
-      if(collision.hit){this.collisionImpulse=Math.max(this.collisionImpulse,collision.impact||0);this.collisionTimer=.24;}
-      else this.collisionTimer=Math.max(0,this.collisionTimer-dt);
-    }
-    this.collisionImpulse=Math.max(0,(this.collisionImpulse||0)-dt*18);
     const forward=[Math.sin(this.yaw),-Math.cos(this.yaw)];
     const right=[Math.cos(this.yaw),Math.sin(this.yaw)];
     this.forwardSpeed=this.vx*forward[0]+this.vz*forward[1];
@@ -417,13 +396,6 @@ export class Car {
     this.speedKmh=Math.round(Math.hypot(this.vx,this.vz)*3.6);
     const finalSurface=world.surfaceInfoAt?.(this.x,this.z,this.yaw);
     if(finalSurface?.type)this.surface=finalSurface.type;
-
-    // The independently sprung four-corner chassis follows the same terrain
-    // samples used by the tyre contacts. Airborne angular momentum is preserved.
-    stepFourWheelSuspension(this,world,dt,this.suspensionSetup);
-    resolveChassisTerrainContacts(this,world,dt,this._chassisGroundPoints);
-    refreshWheelSuspensionVisuals(this,world,this.suspensionSetup);
-    if((this.suspensionTelemetry?.groundedWheels||0)>=3&&this.verticalVelocity>0.85)this.verticalVelocity=0.85;
     this.bounce=clamp(Math.abs(this.verticalVelocity)*.018,0,.16);
   }
   draw(renderer, _time, cockpit=false) {

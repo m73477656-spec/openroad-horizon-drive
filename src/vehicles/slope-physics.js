@@ -1,7 +1,6 @@
-// Compatibility entry point. All live vehicle dynamics now reside in vehicle-physics.js.
+// Compatibility facade. Live dynamics are implemented by the fixed-step vehicle solver.
 import {
   ackermannSteering as sourceAckermannSteering,
-  computeWheelNormalLoads as sourceComputeWheelNormalLoads,
   magicFormula as sourceMagicFormula,
   sampleVehicleRoadPlane as sourceSampleVehicleRoadPlane,
   stepVehicleDynamics as sourceStepVehicleDynamics,
@@ -11,7 +10,6 @@ import {
 export const VEHICLE_CONTACT_HALF_LENGTH = 1.43;
 export const VEHICLE_CONTACT_HALF_WIDTH = 0.86;
 export const ackermannSteering = sourceAckermannSteering;
-export const computeWheelNormalLoads = sourceComputeWheelNormalLoads;
 export const magicFormula = sourceMagicFormula;
 export const sampleVehicleRoadPlane = sourceSampleVehicleRoadPlane;
 export const stepVehicleDynamics = sourceStepVehicleDynamics;

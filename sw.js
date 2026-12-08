@@ -1,4 +1,4 @@
-const CACHE_VERSION='openroad-horizon-v0.17.1';
+const CACHE_VERSION='openroad-horizon-v0.18.0';
 const APP_CACHE=`${CACHE_VERSION}-app`;
 const TEXTURE_CACHE=`${CACHE_VERSION}-textures`;
 const APP_SHELL=[
@@ -9,7 +9,7 @@ const APP_SHELL=[
   './src/input/input.js','./src/input/mouse-look.js',
   './src/rendering/mesh.js','./src/rendering/renderer.js','./src/rendering/textures.js',
   './src/ui/ui.js',
-  './src/vehicles/car.js','./src/vehicles/cars.js','./src/vehicles/slope-physics.js','./src/vehicles/vehicle-physics.js','./src/vehicles/vehicle-cache.js','./src/vehicles/vehicle-collision-system.js',
+  './src/vehicles/car.js','./src/vehicles/cars.js','./src/vehicles/slope-physics.js','./src/vehicles/vehicle-physics.js','./src/vehicles/vehicle-tire-model.js','./src/vehicles/vehicle-powertrain.js','./src/vehicles/vehicle-cache.js','./src/vehicles/vehicle-collision-system.js',
   './src/world/chunk-worker.js','./src/world/effects.js','./src/world/landmarks.js',
   './src/world/noise.js','./src/world/road-types.js','./src/world/world.js'
 ];

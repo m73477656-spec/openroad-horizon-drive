@@ -1,8 +1,8 @@
 {
   "name": "openroad-horizon-drive",
-  "version": "0.17.1",
+  "version": "0.18.0",
   "private": true,
-  "description": "Procedural open-world driving game with four-wheel tyre dynamics, load transfer, automatic transmission and independent suspension",
+  "description": "Procedural open-world driving game with fixed-step rigid-body vehicle physics, four independent suspensions and combined-slip tyre forces",
   "type": "module",
   "scripts": {
     "dev": "python3 -m http.server 8000",
