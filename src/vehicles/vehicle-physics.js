@@ -276,9 +276,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   const totals = { force: [0, -mass * GRAVITY - downforce, 0], pitchTorque: 0, rollTorque: 0, yawTorque: 0 };
   const rollingCoefficientAtCenter = Math.max(0, finite(surfaceInfo(world, car.x, car.z, car.yaw).rolling, 0.018));
   const normalLoads = new Array(4).fill(0);
-  const contacts = new Array(4).fill(false);
   const compression = new Array(4).fill(0);
-  const compressionRate = new Array(4).fill(0);
   const surfaces = new Array(4);
   let totalNormalLoad = 0;
   let groundedWheels = 0;
@@ -309,11 +307,9 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     const rate = (rawCompression - previousCompression) / dt;
     const clampedCompression = clamp(rawCompression, -VEHICLE_SUSPENSION_CONSTANTS.maxDroopTravel, VEHICLE_SUSPENSION_CONSTANTS.maxBumpTravel);
     compression[index] = clampedCompression;
-    compressionRate[index] = rate;
     surfaces[index] = surfaceInfo(world, wheelPosition.x, wheelPosition.z, car.yaw);
 
     const grounded = rawCompression >= -VEHICLE_SUSPENSION_CONSTANTS.maxDroopTravel;
-    contacts[index] = grounded;
     if (grounded) {
       groundedWheels++;
       const preload = mass * GRAVITY * STATIC_LOAD_SHARE;
@@ -327,8 +323,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     }
 
     const contactOffset = transformVehiclePoint(car, { x: mount.x, y: -CG_HEIGHT, z: mount.z }).offset;
-    const springForce = normalLoads[index] > 0 ? scale(plane.normal, normalLoads[index]) : scale(plane.normal, normalLoads[index]);
-    if (Math.abs(normalLoads[index]) > 0.01) applyForceAtPoint(car, springForce, contactOffset, basis, totals);
+    if (normalLoads[index] > 0.01) applyForceAtPoint(car, scale(plane.normal, normalLoads[index]), contactOffset, basis, totals);
 
     const pointSpeed = pointVelocity(car, omegaWorld, contactOffset);
     const mu = tyreFriction(surfaces[index].grip, weatherGrip, car.spec?.grip);
@@ -339,11 +334,6 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
       car.wheelLongitudinalForces[index] = 0;
       car.wheelLateralForces[index] = 0;
       car.wheelNormalLoads[index] = 0;
-      const topOutRate = Math.max(0, -rate);
-      if (normalLoads[index] < 0) {
-        const pull = scale(plane.normal, normalLoads[index]);
-        applyForceAtPoint(car, pull, contactOffset, basis, totals);
-      }
       car._suspensionCompression[index] = clampedCompression;
       continue;
     }
@@ -451,7 +441,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   totals.force[2] += drag[2];
 
   const acceleration = scale(totals.force, 1 / mass);
-  const previousVx = car.vx, previousVy = car.verticalVelocity, previousVz = car.vz;
+  const previousVx = car.vx, previousVz = car.vz;
   car.vx += acceleration[0] * dt;
   car.verticalVelocity += acceleration[1] * dt;
   car.vz += acceleration[2] * dt;
@@ -481,7 +471,6 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     residualPenetration = Math.max(residualPenetration,
       surfaceHeight(world, point.x, point.z, car.yaw) + VEHICLE_SUSPENSION_CONSTANTS.contactSkin - point.y);
   }
-  car.chassisContactStats.residualPenetration = Math.max(0, residualPenetration);
   const forwardAcceleration = (car.vx - previousVx) * Math.sin(car.yaw) / dt
     - (car.vz - previousVz) * Math.cos(car.yaw) / dt;
   const sideAcceleration = (car.vx - previousVx) * Math.cos(car.yaw) / dt
@@ -531,7 +520,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   car.chassisContactStats = {
     contacts: chassisContacts,
     maxPenetration,
-    residualPenetration: Math.max(0, maxPenetration - 0.035)
+    residualPenetration: Math.max(0, residualPenetration)
   };
   car._lastNormalLoad = totalNormalLoad;
   car._lastAcceleration = acceleration;

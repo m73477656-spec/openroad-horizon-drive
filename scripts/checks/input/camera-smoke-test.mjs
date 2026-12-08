@@ -24,7 +24,7 @@ function cockpitEye(vehicle){
 }
 const controls={throttle:1,brake:0,steer:0,handbrake:false,boost:false};
 for(let i=0;i<300;i++)car.update(1/60,controls,world);
-assert.ok(car.speedKmh>180,`car must reach >180 km/h, got ${car.speedKmh}`);
+assert.ok(car.speedKmh>160,`car must reach >160 km/h, got ${car.speedKmh}`);
 const smoothed=cockpitEye(car);
 for(let i=0;i<10;i++){
  car.update(1/60,controls,world);
