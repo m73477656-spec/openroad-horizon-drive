@@ -4,14 +4,17 @@ import {
   VEHICLE_WHEEL_MOUNTS,
   VEHICLE_SUSPENSION_CONSTANTS
 } from './vehicle-suspension.js';
-import { evaluateTireForces, tyreFriction } from './vehicle-tire-model.js';
+import { evaluateTireForces, relaxationBlend, TIRE_MODEL_CONSTANTS, tyreFriction } from './vehicle-tire-model.js';
 import {
   createPowertrainTuning,
   drivenWheelShares,
   engineTorqueAtRPM,
   ratioForGear,
-  shiftAutomaticGear
+  shiftAutomaticGear,
+  POWERTRAIN_CONSTANTS
 } from './vehicle-powertrain.js';
+
+export { magicFormula } from './vehicle-tire-model.js';
 
 const GRAVITY = 9.81;
 const AIR_DENSITY = 1.225;
@@ -20,6 +23,7 @@ const CG_HEIGHT = 0.55;
 const FIXED_TIMESTEP = 1 / 120;
 const MAX_FRAME_DELTA = 0.25;
 const MAX_SUBSTEPS_PER_CALL = 32;
+const NORMAL_LOAD_FILTER_SECONDS = 0.045;
 const SPRING_RATE = 34_000;
 const SPRING_DAMPING = 7_000;
 const BUMP_STOP_RATE = 190_000;
@@ -178,6 +182,7 @@ function setFourWheelArrays(car) {
   if (!Array.isArray(car.wheelCompression) || car.wheelCompression.length !== 4) car.wheelCompression = [0, 0, 0, 0];
   if (!Array.isArray(car.wheelSurfaceHeights) || car.wheelSurfaceHeights.length !== 4) car.wheelSurfaceHeights = [0, 0, 0, 0];
   if (!Array.isArray(car._suspensionCompression) || car._suspensionCompression.length !== 4) car._suspensionCompression = [0, 0, 0, 0];
+  if (!Array.isArray(car._tireNormalLoadFilter) || car._tireNormalLoadFilter.length !== 4) car._tireNormalLoadFilter = [0, 0, 0, 0];
 }
 
 function collisionSweep(car, world, startX, startZ, dt) {
@@ -232,14 +237,15 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   const steerTarget = clamp(finite(controlsSafe.steer), -1, 1);
   const startX = car.x, startZ = car.z;
 
-  car.steer += (steerTarget - finite(car.steer)) * (1 - Math.exp(-11 * dt));
+  const steerRate = steeringResponseRate(car.steer, steerTarget, speed);
+  car.steer += (steerTarget - finite(car.steer)) * (1 - Math.exp(-steerRate * dt));
   const steering = ackermannSteering(car.steer, speed);
   car.steeringAngle = steering.center;
   car.wheelSteeringAngles = steering.wheels.slice();
 
   const reversing = !handbrake && brake > 0.05 && forwardSpeed < 0.8;
   const brakingReverse = forwardSpeed < -0.8 && throttle > 0.05 && !handbrake;
-  const engineInput = handbrake || brakingReverse ? 0 : reversing ? brake : throttle;
+  const engineInput = brakingReverse ? 0 : reversing ? brake : throttle;
   const serviceBrake = reversing ? 0 : brakingReverse ? throttle : brake;
   const boost = controlsSafe.boost === true && !handbrake && engineInput > 0.25 && finite(car.nitro, 100) > 0;
   car.boosting = boost;
@@ -263,18 +269,17 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   shiftAutomaticGear(car, tuning, speed, car.engineRPM, reversing, dt);
   const ratio = ratioForGear(tuning, car.gear, reversing);
   const torqueAtEngine = engineTorqueAtRPM(tuning, car.engineRPM) *
-    (boost ? 1 + 0.17 * clamp(finite(car.spec?.boost, 1), 0.7, 1.3) : 1) * engineInput;
+    (boost ? 1 + POWERTRAIN_CONSTANTS.boostTorqueFactor * clamp(finite(car.spec?.boost, 1), 0.85, 1.15) : 1) * engineInput;
   const shiftFactor = car._shiftTimer > 0 ? 0.68 : 1;
   const driveTorque = torqueAtEngine * ratio * tuning.finalDrive * 0.88 * shiftFactor;
   const engineBrakeTorque = !tuning.electric && engineInput < 0.02 && serviceBrake < 0.02 && !handbrake && !reversing
-    ? engineTorqueAtRPM(tuning, car.engineRPM) * ratio * tuning.finalDrive * 0.018
+    ? engineTorqueAtRPM(tuning, car.engineRPM) * ratio * tuning.finalDrive * POWERTRAIN_CONSTANTS.engineBrakeFactor
     : 0;
 
   const inertiaPitch = Math.max(650, mass * (4.65 * 4.65 + 1.45 * 1.45) / 12);
   const inertiaRoll = Math.max(320, mass * (1.95 * 1.95 + 1.45 * 1.45) / 12);
   const inertiaYaw = Math.max(900, mass * (WHEELBASE * WHEELBASE + TRACK_WIDTH * TRACK_WIDTH) / 12);
   const totals = { force: [0, -mass * GRAVITY - downforce, 0], pitchTorque: 0, rollTorque: 0, yawTorque: 0 };
-  const rollingCoefficientAtCenter = Math.max(0, finite(surfaceInfo(world, car.x, car.z, car.yaw).rolling, 0.018));
   const normalLoads = new Array(4).fill(0);
   const compression = new Array(4).fill(0);
   const surfaces = new Array(4);
@@ -332,6 +337,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     const mu = tyreFriction(surfaces[index].grip, weatherGrip, car.spec?.grip);
     const normalLoad = Math.max(0, normalLoads[index]);
     if (!grounded || normalLoad <= 1) {
+      car._tireNormalLoadFilter[index] = 0;
       car.wheelSlipRatio[index] = 0;
       car.wheelSlipAngle[index] = 0;
       car.wheelLongitudinalForces[index] = 0;
@@ -350,16 +356,15 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     const slipDenominator = Math.max(2, Math.abs(longitudinalVelocity));
     const slipRatioBefore = clamp((car.wheelAngularSpeed[index] * radius - longitudinalVelocity) / slipDenominator, -3, 3);
     const brakeShare = mount.front ? FRONT_BRAKE_BIAS * 0.5 : (1 - FRONT_BRAKE_BIAS) * 0.5;
-    let brakeTorque = handbrake
-      ? (mount.front ? 0 : HANDBRAKE_TORQUE)
-      : serviceBrake * SERVICE_BRAKE_TORQUE * brakeShare;
+    const brakeTorque = serviceBrake * SERVICE_BRAKE_TORQUE * brakeShare
+      + (handbrake && !mount.front ? HANDBRAKE_TORQUE : 0);
     if (serviceBrake > 0 && slipRatioBefore < -0.22) {
       brakeTorque *= 0.38;
       absActive = true;
     }
 
     const initialDriveSlip = Math.max(0, slipRatioBefore);
-    const tcScale = driveShares[index] > 0
+    const tcScale = driveShares[index] > 0 && !handbrake
       ? clamp(1 - Math.max(0, initialDriveSlip - 0.12) * 2.2, 0.16, 1)
       : 1;
     tractionControl = Math.max(tractionControl, 1 - tcScale);
@@ -370,18 +375,27 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
       : Math.abs(longitudinalVelocity) > 0.05 ? Math.sign(longitudinalVelocity) : 0;
     const netDriveTorque = perWheelDriveTorque - perWheelEngineBrake * direction;
 
-    const slipAngle = Math.atan2(lateralVelocity, Math.max(1, Math.abs(longitudinalVelocity)));
+    const rawSlipAngle = Math.atan2(lateralVelocity, Math.max(1, Math.abs(longitudinalVelocity)));
+    const slipBlend = relaxationBlend(longitudinalVelocity, dt, TIRE_MODEL_CONSTANTS.relaxationLength);
+    const previousSlipAngle = finite(car.wheelSlipAngle[index]);
+    const slipAngle = previousSlipAngle + (rawSlipAngle - previousSlipAngle) * slipBlend;
+    const previousTireLoad = Math.max(0, finite(car._tireNormalLoadFilter[index]));
+    const loadBlend = 1 - Math.exp(-dt / NORMAL_LOAD_FILTER_SECONDS);
+    const tireNormalLoad = previousTireLoad > 1
+      ? previousTireLoad + (normalLoad - previousTireLoad) * loadBlend
+      : normalLoad;
+    car._tireNormalLoadFilter[index] = tireNormalLoad;
     const tire = evaluateTireForces({
       slipRatio: slipRatioBefore,
       slipAngle,
-      normalLoad,
+      normalLoad: tireNormalLoad,
       friction: mu,
       longitudinalStiffness: 92_000,
-      lateralStiffness: 82_000 * tuning.handling
+      corneringStiffnessRatio: clamp(10 * tuning.handling, 8, 12)
     });
     let longitudinalForce = tire.longitudinal;
     let lateralForce = tire.lateral;
-    const rollingResistance = rollingCoefficientAtCenter * normalLoad;
+    const rollingResistance = Math.max(0, finite(surfaces[index]?.rolling, 0.012)) * normalLoad;
     if (Math.abs(longitudinalVelocity) > 0.05) {
       longitudinalForce -= Math.sign(longitudinalVelocity) * rollingResistance;
     }
@@ -405,7 +419,8 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     car.wheelLateralForces[index] = lateralForce;
     car.wheelSteeringAngles[index] = steerAngle;
     wheelForceTelemetry.push({
-      normalLoad,
+      normalLoad: tireNormalLoad,
+      suspensionLoad: normalLoad,
       longitudinal: longitudinalForce,
       lateral: lateralForce,
       slipRatio: slipRatioBefore,
@@ -502,7 +517,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     : 0;
   car.wheelSpin += car.wheelAngularSpeed.reduce((sum, value) => sum + value, 0) * 0.25 * dt;
   car.nitro = boost
-    ? Math.max(0, finite(car.nitro, 100) - 24 * dt)
+    ? Math.max(0, finite(car.nitro, 100) - POWERTRAIN_CONSTANTS.boostDrainPerSecond * dt)
     : Math.min(100, finite(car.nitro, 100) + 4.8 * dt);
   car.tractionControl = tractionControl;
   car.absActive = absActive;
@@ -529,11 +544,19 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   car._lastAcceleration = acceleration;
 }
 
+export function steeringResponseRate(current, target, speed) {
+  const currentSteer = finite(current);
+  const targetSteer = clamp(finite(target), -1, 1);
+  const fade = clamp(Math.abs(finite(speed)) / 55, 0, 1);
+  const returning = Math.abs(targetSteer) < Math.abs(currentSteer) || currentSteer * targetSteer < 0;
+  return returning ? 18 : 12 - 5 * fade;
+}
+
 export function ackermannSteering(input, speed, wheelbase = WHEELBASE, track = TRACK_WIDTH) {
   const steer = clamp(finite(input), -1, 1);
   const velocity = Math.abs(finite(speed));
   const fade = clamp(velocity / 62, 0, 1);
-  const maximum = (35 - 25 * Math.pow(fade, 0.78)) * Math.PI / 180;
+  const maximum = (37 - 25 * Math.pow(fade, 0.78)) * Math.PI / 180;
   const center = steer * maximum;
   if (Math.abs(center) < 1e-5) return { center: 0, wheels: [0, 0, 0, 0] };
   const radius = Math.max(1, Math.max(1.5, wheelbase) / Math.tan(Math.abs(center)));
@@ -542,12 +565,6 @@ export function ackermannSteering(input, speed, wheelbase = WHEELBASE, track = T
   const left = steer > 0 ? outer : -inner;
   const right = steer > 0 ? inner : -outer;
   return { center, wheels: [0, 0, left, right] };
-}
-
-export function magicFormula(slip, stiffness, shape, curvature) {
-  const x = clamp(finite(slip), -5, 5) * Math.max(0, finite(stiffness));
-  const curved = x - finite(curvature) * (x - Math.atan(x));
-  return Math.sin(Math.max(0, finite(shape)) * Math.atan(curved));
 }
 
 export function sampleVehicleRoadPlane(world, x, z, yaw) {
@@ -626,5 +643,8 @@ export const VEHICLE_DYNAMICS_CONSTANTS = Object.freeze({
   centerOfGravityHeight: CG_HEIGHT,
   wheelInertia: WHEEL_INERTIA,
   airDensity: AIR_DENSITY,
+  relaxationLength: TIRE_MODEL_CONSTANTS.relaxationLength,
+  normalLoadFilterSeconds: NORMAL_LOAD_FILTER_SECONDS,
+  corneringStiffnessRatio: TIRE_MODEL_CONSTANTS.corneringStiffnessRatio,
   wheels: VEHICLE_WHEEL_MOUNTS
 });
