@@ -489,7 +489,14 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
       // The tyre slip-angle approximation can overstate yaw authority while a
       // car is still launching. Bound grounded yaw response by rolling speed;
       // airborne angular momentum remains unrestricted.
-      const yawRateLimit = Math.min(0.36, 0.025 + Math.abs(forwardSpeed) * 0.0125);
+      const rollingSpeed = Math.abs(forwardSpeed);
+      // Keep yaw response restrained during launch, then progressively open
+      // the limit at road speed so normal steering can still leave the road
+      // and follow a real corner rather than being capped at parking response.
+      const yawRateLimit = Math.min(
+        1.1,
+        0.025 + rollingSpeed * 0.0125 + Math.max(0, rollingSpeed - 18) * 0.06
+      );
       yawRate = clamp(yawRate, -yawRateLimit, yawRateLimit);
     }
     const maxForward = Math.max(0, finite(car.spec?.topSpeed, 320) / 3.6 * 1.08);
