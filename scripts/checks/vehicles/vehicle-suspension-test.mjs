@@ -74,8 +74,10 @@ assert.ok(dropCar.suspensionTelemetry.groundedWheels < 4);
 assert.ok(dropCar.wheelNormalLoads.every(load => load >= 0));
 
 const underbodyCar = makeCar({ y: -0.65 });
-advance(underbodyCar, flat, 30);
-assert.ok(underbodyCar.chassisContactStats.contacts > 0);
+underbodyCar.update(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, flat);
+assert.ok(underbodyCar.chassisContactStats.contacts > 0,
+  'an initially buried undertray must generate an upward force at its first physical step');
+advance(underbodyCar, flat, 29);
 assert.ok(Number.isFinite(underbodyCar.y) && Number.isFinite(underbodyCar.pitch));
 
 const fallCar = makeCar({ y: 80, pitchVelocity: 0.8 });
