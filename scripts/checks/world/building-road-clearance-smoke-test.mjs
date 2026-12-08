@@ -2,6 +2,30 @@ import assert from 'node:assert/strict';
 import { World, MAPS, generateChunkBuildingCollisionData } from '../../../src/world/world.js';
 
 const world=new World(null);
+
+// A building's broadphase circle must not block a car that is still outside
+// its real rectangular footprint. This was the false collision that trapped
+// the Metroplex road-departure test against a building corner.
+const probeBuilding={x:56.44,z:-.88,radius:15.56,halfWidth:11.44,halfDepth:6,yaw:0,type:'building'};
+world.collisionGrid.set('2,-1',[{obstacle:probeBuilding,chunkKey:'collision-probe'}]);
+world.maxCollisionRadius=probeBuilding.radius;
+const probeCarRadius=1.72,probeX=39.4,probeZ=1.3;
+assert.ok(Math.hypot(probeX-probeBuilding.x,probeZ-probeBuilding.z)<probeCarRadius+probeBuilding.radius,
+  'the probe point must lie inside the old conservative building circle');
+const outsideBuilding=world.resolveVehicleCollision(probeX,probeZ,0,0,probeCarRadius);
+assert.equal(outsideBuilding.hit,false,
+  'a car outside the building rectangle must not hit its circumscribed broadphase circle');
+assert.equal(outsideBuilding.x,probeX,'false-positive building collision must not displace the car');
+const actualBuildingContact=world.resolveVehicleCollision(43.7,-.88,0,0,probeCarRadius);
+assert.equal(actualBuildingContact.hit,true,'the actual building side must still block the car');
+assert.ok(actualBuildingContact.x<43.7,'real building contact must push the car away from its footprint');
+world.collisionGrid.clear();world.maxCollisionRadius=0;
+world.collisionGrid.set('0,0',[{obstacle:{x:1.5,z:0,radius:1,type:'tree'},chunkKey:'tree-probe'}]);
+world.maxCollisionRadius=1;
+assert.equal(world.resolveVehicleCollision(0,0,0,0,probeCarRadius).hit,true,
+  'round tree colliders must retain their circular collision behaviour');
+world.collisionGrid.clear();world.maxCollisionRadius=0;
+
 let generatedChunks=0,checkedBuildings=0,violations=[];
 const isBuilding=object=>object.type==='building'||object.type==='warehouse'||(object.type==='poi'&&(object.buildingType==='building'||object.buildingType==='warehouse'));
 try{

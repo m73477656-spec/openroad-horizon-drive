@@ -2171,9 +2171,38 @@ export class World {
       for(let dz=-reach;dz<=reach;dz++)for(let dx=-reach;dx<=reach;dx++){
         const bucket=this.collisionGrid.get(`${cellX+dx},${cellZ+dz}`);if(!bucket)continue;
         for(const record of bucket){
-          const obstacle=record.obstacle,minDistance=carRadius+obstacle.radius,ox=px-obstacle.x,oz=pz-obstacle.z,distance=Math.hypot(ox,oz);
-          if(distance>=minDistance)continue;
-          const inv=1/(distance||.0001),nx=distance<.0001?1:ox*inv,nz=distance<.0001?0:oz*inv,penetration=minDistance-distance;
+          const obstacle=record.obstacle,ox=px-obstacle.x,oz=pz-obstacle.z;
+          let nx,nz,penetration;
+          if(Number.isFinite(obstacle.halfWidth)&&Number.isFinite(obstacle.halfDepth)){
+            // Buildings carry their exact rectangular footprint as well as a
+            // broadphase radius. Resolve the vehicle circle against that actual
+            // footprint; the old circumscribed-circle test created large
+            // invisible collision zones around corners and across road edges.
+            const yaw=Number.isFinite(obstacle.yaw)?obstacle.yaw:0,cos=Math.cos(yaw),sin=Math.sin(yaw);
+            const localX=cos*ox+sin*oz,localZ=-sin*ox+cos*oz;
+            const halfWidth=Math.max(0,obstacle.halfWidth),halfDepth=Math.max(0,obstacle.halfDepth);
+            const closestX=clamp(localX,-halfWidth,halfWidth),closestZ=clamp(localZ,-halfDepth,halfDepth);
+            const offsetX=localX-closestX,offsetZ=localZ-closestZ,distance=Math.hypot(offsetX,offsetZ);
+            let localNx,localNz;
+            if(distance>1e-8){
+              if(distance>=carRadius)continue;
+              localNx=offsetX/distance;localNz=offsetZ/distance;penetration=carRadius-distance;
+            }else{
+              // The car centre is inside the rectangle. Move it out through
+              // the nearest face, including its own radius in the correction.
+              const gapX=halfWidth-Math.abs(localX),gapZ=halfDepth-Math.abs(localZ);
+              if(gapX<=gapZ){localNx=localX>=0?1:-1;localNz=0;penetration=carRadius+gapX;}
+              else{localNx=0;localNz=localZ>=0?1:-1;penetration=carRadius+gapZ;}
+            }
+            nx=cos*localNx-sin*localNz;nz=sin*localNx+cos*localNz;
+          }else{
+            // Trees, rocks and other round props retain their circular shape.
+            const minDistance=carRadius+(obstacle.radius||0),distance=Math.hypot(ox,oz);
+            if(distance>=minDistance)continue;
+            const inv=1/(distance||.0001);
+            nx=distance<.0001?1:ox*inv;nz=distance<.0001?0:oz*inv;
+            penetration=minDistance-distance;
+          }
           px+=nx*(penetration+.025);pz+=nz*(penetration+.025);
           const velocityInto=outVx*nx+outVz*nz;if(velocityInto<0){
             impact=Math.max(impact,-velocityInto);

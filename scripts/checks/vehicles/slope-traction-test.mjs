@@ -126,7 +126,7 @@ advance(coastingCar, flatWorld(), {
   throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false
 }, 1500);
 assert.ok(Math.abs(coastingCar.forwardSpeed) < 0.2,
-  `a grounded car must settle after throttle release (speed=${coastingCar.forwardSpeed.toFixed(2)} m/s, yawRate=${coastingCar.yawRate.toFixed(3)}, grounded=${coastingCar.suspensionTelemetry.groundedWheels}, gear=${coastingCar.gear}, loads=${coastingCar.wheelNormalLoads.map(value=>Math.round(value)).join('/')}, forces=${coastingCar.wheelLongitudinalForces.map(value=>Math.round(value)).join('/')}, slips=${coastingCar.wheelSlipRatio.map(value=>value.toFixed(2)).join('/')}, omega=${coastingCar.wheelAngularSpeed.map(value=>value.toFixed(1)).join('/')})`);
+  `a grounded car must settle after throttle release (speed=${coastingCar.forwardSpeed.toFixed(2)} m/s)`);
 
 const downhillWorld = {
   surfaceHeightAt: (_x, z) => 12 + z * 0.20,
