@@ -1,4 +1,10 @@
 const GEAR_RATIOS = Object.freeze([3.18, 2.19, 1.61, 1.26, 0.98, 0.76]);
+const ENGINE_TORQUE_MULTIPLIER = 1.18;
+const ENGINE_BRAKE_FACTOR = 0.012;
+const BOOST_TORQUE_FACTOR = 0.42;
+const BOOST_DRAIN_PER_SECOND = 28;
+const UPSHIFT_DURATION = 0.12;
+const DOWNSHIFT_DURATION = 0.10;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -13,7 +19,7 @@ export function createPowertrainTuning(spec = {}, wheelRadius = 0.36) {
   const electric = /electric|электр/i.test(String(spec.design || '') + ' ' + String(spec.type || ''));
   const redlineRPM = electric ? 16_000 : 7_200;
   const peakRPM = electric ? 7_000 : 5_500;
-  const peakTorque = powerW / (peakRPM * Math.PI * 2 / 60) * (electric ? 1.08 : 1.12);
+  const peakTorque = powerW / (peakRPM * Math.PI * 2 / 60) * (electric ? 1.08 : 1.12) * ENGINE_TORQUE_MULTIPLIER;
   const radius = clamp(finite(wheelRadius, 0.36), 0.30, 0.42);
   const topSpeed = clamp(finite(spec.topSpeed, 280) / 3.6, 40, 125);
   const finalDrive = clamp(
@@ -80,10 +86,10 @@ export function shiftAutomaticGear(car, tuning, speed, engineRPM, reversing, dt)
   if (car._shiftTimer > 0) return;
   if (engineRPM > tuning.redlineRPM * 0.94 && car.gear < GEAR_RATIOS.length && speed > 5) {
     car.gear++;
-    car._shiftTimer = 0.16;
+    car._shiftTimer = UPSHIFT_DURATION;
   } else if (engineRPM < tuning.peakRPM * 0.43 && car.gear > 1 && speed < 55) {
     car.gear--;
-    car._shiftTimer = 0.14;
+    car._shiftTimer = DOWNSHIFT_DURATION;
   }
 }
 
@@ -97,5 +103,12 @@ export function drivenWheelShares(layout) {
 export const POWERTRAIN_CONSTANTS = Object.freeze({
   gearRatios: GEAR_RATIOS,
   combustionEfficiency: 0.88,
-  reverseRatio: -2.85
+  reverseRatio: -2.85,
+  engineTorqueMultiplier: ENGINE_TORQUE_MULTIPLIER,
+  engineBrakeFactor: ENGINE_BRAKE_FACTOR,
+  boostTorqueFactor: BOOST_TORQUE_FACTOR,
+  boostDrainPerSecond: BOOST_DRAIN_PER_SECOND,
+  boostDurationSeconds: 100 / BOOST_DRAIN_PER_SECOND,
+  upshiftDuration: UPSHIFT_DURATION,
+  downshiftDuration: DOWNSHIFT_DURATION
 });
