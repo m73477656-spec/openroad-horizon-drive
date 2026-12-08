@@ -356,7 +356,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     const slipDenominator = Math.max(2, Math.abs(longitudinalVelocity));
     const slipRatioBefore = clamp((car.wheelAngularSpeed[index] * radius - longitudinalVelocity) / slipDenominator, -3, 3);
     const brakeShare = mount.front ? FRONT_BRAKE_BIAS * 0.5 : (1 - FRONT_BRAKE_BIAS) * 0.5;
-    const brakeTorque = serviceBrake * SERVICE_BRAKE_TORQUE * brakeShare
+    let brakeTorque = serviceBrake * SERVICE_BRAKE_TORQUE * brakeShare
       + (handbrake && !mount.front ? HANDBRAKE_TORQUE : 0);
     if (serviceBrake > 0 && slipRatioBefore < -0.22) {
       brakeTorque *= 0.38;
