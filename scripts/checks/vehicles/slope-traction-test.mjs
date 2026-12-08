@@ -73,10 +73,22 @@ const electricCar = carOnFlat(electric);
 advance(electricCar, flatWorld(), { ...idle, throttle: 1 }, 120);
 assert.ok(electricCar.forwardSpeed > 6);
 
+const parkedTurnCar = carOnFlat(rwd);
+advance(parkedTurnCar, flatWorld(), { ...idle, steer: 1 }, 120);
+assert.ok(Math.abs(parkedTurnCar.yaw) < 1e-6,
+  'a stationary vehicle must not rotate just because the steering rack is turned');
+
 const launchTurnCar = carOnFlat(rwd);
-advance(launchTurnCar, flatWorld(), { ...idle, throttle: 1, steer: 0.75 }, 120);
+let launchPathLength = 0;
+for (let frame = 0; frame < 120; frame++) {
+  const x = launchTurnCar.x, z = launchTurnCar.z;
+  launchTurnCar.update(1 / 60, { ...idle, throttle: 1, steer: 0.75 }, flatWorld());
+  launchPathLength += Math.hypot(launchTurnCar.x - x, launchTurnCar.z - z);
+}
 assert.ok(launchTurnCar.forwardSpeed > 5);
-assert.ok(Math.abs(launchTurnCar.yaw) < 1.0);
+assert.ok(launchPathLength > 4);
+assert.ok(Math.abs(launchTurnCar.yaw) < launchPathLength / 3.5,
+  'steering rotation must follow travelled distance instead of spinning the car in place');
 
 function roadSpeedCorner(direction) {
   const car = carOnFlat(rwd);
