@@ -19,6 +19,7 @@ export { magicFormula } from './vehicle-tire-model.js';
 const GRAVITY = 9.81;
 const AIR_DENSITY = 1.225;
 const WHEEL_INERTIA = 1.55;
+const REFERENCE_WHEEL_RADIUS = 0.36;
 const CG_HEIGHT = 0.55;
 const FIXED_TIMESTEP = 1 / 120;
 const MAX_FRAME_DELTA = 0.25;
@@ -217,6 +218,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   const tuning = getTuning(car);
   const mass = Math.max(650, finite(car.spec?.mass, tuning.mass));
   const radius = tuning.wheelRadius;
+  const wheelRotationalInertia = wheelInertiaForRadius(radius);
   const basis = vehicleBasis(car);
   const wheelPositions = VEHICLE_WHEEL_MOUNTS.map(mount =>
     transformVehiclePoint(car, { x: mount.x, y: 0, z: mount.z })
@@ -408,7 +410,7 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
     const oldOmega = finite(car.wheelAngularSpeed[index]);
     const brakeDirection = Math.abs(oldOmega) > 0.05 ? Math.sign(oldOmega) : Math.sign(longitudinalVelocity);
     const brakeStepTorque = brakeTorque * brakeDirection;
-    let nextOmega = oldOmega + (netDriveTorque - brakeStepTorque - tire.longitudinal * radius) / WHEEL_INERTIA * dt;
+    let nextOmega = oldOmega + (netDriveTorque - brakeStepTorque - tire.longitudinal * radius) / wheelRotationalInertia * dt;
     if (brakeTorque > 0 && brakeDirection !== 0 && nextOmega * brakeDirection < 0) nextOmega = 0;
     car.wheelAngularSpeed[index] = clamp(nextOmega, -520, 520);
 
@@ -544,6 +546,11 @@ function fixedStep(car, dt, controls, world, frameEnvironment) {
   car._lastAcceleration = acceleration;
 }
 
+export function wheelInertiaForRadius(radius) {
+  const wheelRadius = clamp(finite(radius, REFERENCE_WHEEL_RADIUS), 0.30, 0.42);
+  return WHEEL_INERTIA * (wheelRadius / REFERENCE_WHEEL_RADIUS) ** 2;
+}
+
 export function steeringResponseRate(current, target, speed) {
   const currentSteer = finite(current);
   const targetSteer = clamp(finite(target), -1, 1);
@@ -645,6 +652,8 @@ export const VEHICLE_DYNAMICS_CONSTANTS = Object.freeze({
   airDensity: AIR_DENSITY,
   relaxationLength: TIRE_MODEL_CONSTANTS.relaxationLength,
   normalLoadFilterSeconds: NORMAL_LOAD_FILTER_SECONDS,
+  wheelInertiaAtReferenceRadius: WHEEL_INERTIA,
+  referenceWheelRadius: REFERENCE_WHEEL_RADIUS,
   corneringStiffnessRatio: TIRE_MODEL_CONSTANTS.corneringStiffnessRatio,
   wheels: VEHICLE_WHEEL_MOUNTS
 });
