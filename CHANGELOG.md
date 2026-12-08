@@ -1,3 +1,13 @@
+## v0.18.1 — progressive tyres and sharper vehicle response
+- Replaced the steep hyperbolic-tangent lateral-force response with a smooth Pacejka-style curve. Its initial cornering stiffness is load-scaled to 8–12 × normal load per radian while preserving the combined-slip friction ellipse.
+- Added 0.4 m tyre relaxation length and a 45 ms filter on the load presented to the tyre model. Suspension spring/damper forces and rigid-body weight transfer remain physical and unfiltered.
+- Kept 9.81 m/s² gravity, zero tyre force for airborne wheels, neutral clear-weather grip and the existing 0.12 traction-control threshold; these were already correct.
+- Increased engine torque by 18%, reduced engine-braking torque and asphalt rolling resistance, and shortened automatic shift interruption.
+- Allowed throttle with the rear handbrake and prevented traction control from suppressing deliberate handbrake turns. Nitro now adds 35.7–48.3% torque for about 3.6 seconds.
+- Added speed-aware steering response plus acceleration lag, subtle high-speed camera vibration and stronger speed/boost FOV feedback.
+- Added dedicated regressions for tyre stiffness and peak shape, combined grip, asphalt friction, steering response, powertrain calibration and handbrake turns.
+- Bumped the Service Worker cache namespace to v0.18.1.
+
 ## v0.18.0 — rebuilt vehicle physics from first principles
 - Replaced the previous split dynamics pipeline with one fixed 120 Hz rigid-body simulation. The accumulator decouples physical time from browser rendering cadence.
 - Rebuilt four independent suspension contacts. Spring and damper forces create wheel normal loads; braking/acceleration and cornering load transfer emerge from force and moment integration rather than a separate load distributor.
