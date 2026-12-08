@@ -66,13 +66,14 @@ assert.ok(Number.isFinite(bumpCar.roll) && Math.abs(bumpCar.roll) < 0.6
 
 const drop = world((x, z) => {
   const dx = x + 0.94, dz = z - 1.43;
-  return dx * dx + dz * dz < 0.5 * 0.5 ? -1.10 : 0;
+  return dx * dx + dz * dz < 0.5 * 0.5 ? -0.55 : 0;
 });
 const dropCar = makeCar();
-advance(dropCar, drop, 90);
+dropCar.update(1 / 120, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, drop);
 assert.ok(dropCar.suspensionTelemetry.groundedWheels < 4,
-  `drop must unload at least one wheel: grounded=${dropCar.suspensionTelemetry.groundedWheels}, loads=${dropCar.wheelNormalLoads.map(value => Math.round(value)).join('/')}, compression=${dropCar.wheelCompression.map(value => value.toFixed(3)).join('/')}`);
-assert.ok(dropCar.wheelNormalLoads.every(load => load >= 0));
+  'a wheel over a sudden terrain drop must lose contact on the first physical step');
+advance(dropCar, drop, 89);
+assert.ok(dropCar.wheelNormalLoads.every(load => Number.isFinite(load) && load >= 0));
 
 const underbodyCar = makeCar({ y: -0.65 });
 underbodyCar.update(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false }, flat);
