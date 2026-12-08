@@ -392,20 +392,9 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
       const absScale = serviceBrake > 0 && initialSlipRatio < -0.18 ? 0.28 : 1;
       if (absScale < 1) absActive = true;
       const brakeShare = wheel.front ? brakeBiasFront * 0.5 : (1 - brakeBiasFront) * 0.5;
-      const serviceBrakeTorque = handbrake
+      const brakeTorque = handbrake
         ? (wheel.front ? 0 : 4_800)
         : serviceBrake * 8_600 * brakeShare * absScale;
-      // Engine braking is applied through the driven tyres, so it shares the
-      // same friction-circle limit as acceleration and service braking. Fade
-      // it out as the car reaches walking speed to avoid creeping or reversing
-      // from a brake torque that remains non-zero at rest.
-      const coastBrakeActive = !handbrake && engineInput <= 0.02
-        && serviceBrake <= 0.02 && normalLoad > 1;
-      const coastBrakeScale = clamp(speed / 0.4, 0, 1);
-      const engineBrakeTorque = coastBrakeActive
-        ? (650 + Math.min(speed, 45) * 14) * coastBrakeScale * driveShares[index]
-        : 0;
-      const brakeTorque = serviceBrakeTorque + engineBrakeTorque;
 
       const spinSign = signOr(car.wheelAngularSpeed[index], signOr(wheelForwardSpeed));
       const driveSlip = Math.max(0, initialSlipRatio);
@@ -470,7 +459,21 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     const rolling = Math.max(0, finite(surface.rolling, 0.016)) * totalNormalLoad;
     const rollingForward = speed > 0.05 ? -rolling * forwardSpeed / speed : 0;
     const rollingRight = speed > 0.05 ? -rolling * sideSpeed / speed : 0;
-    const totalForwardForce = sumForwardForce + gravityForward + dragForward + rollingForward;
+    // Grounded engine/rolling resistance acts on the vehicle's longitudinal
+    // motion instead of braking only the driven axle. This avoids the false
+    // forward push that can arise when free-rolling wheels lag behind a sharply
+    // decelerating chassis in the low-speed slip-ratio approximation.
+    const coastActive = throttleInput <= 0.02 && brakeInput <= 0.02
+      && !handbrake && groundCount > 0;
+    const coastDeceleration = coastActive ? 0.65 + Math.abs(forwardSpeed) * 0.035 : 0;
+    const coastForceLimit = Math.min(
+      mass * coastDeceleration * groundFraction,
+      totalNormalLoad * grip * 0.22
+    );
+    const coastForce = Math.abs(forwardSpeed) > 0.05
+      ? -Math.sign(forwardSpeed) * Math.min(coastForceLimit, mass * Math.abs(forwardSpeed) / step)
+      : 0;
+    const totalForwardForce = sumForwardForce + gravityForward + dragForward + rollingForward + coastForce;
     const totalRightForce = sumRightForce + gravityRight + dragRight + rollingRight;
     const previousForward = forwardSpeed;
     const previousSide = sideSpeed;
