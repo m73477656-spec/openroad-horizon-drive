@@ -8,7 +8,7 @@ function flatWorld(grip = 1.04, weatherGrip = 1) {
   const heightAt = () => 12;
   return {
     heightAt, surfaceHeightAt: heightAt,
-    surfaceInfoAt: () => ({ type: 'asphalt', grip, rolling: 0.018, speed: 1 }),
+    surfaceInfoAt: () => ({ type: 'asphalt', grip, rolling: 0.012, speed: 1 }),
     surfaceAt: () => 'asphalt',
     environment: () => ({ grip: weatherGrip }),
     resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
@@ -134,7 +134,7 @@ assert.ok(coastCar.forwardSpeed < 18);
 const downhillWorld = {
   surfaceHeightAt: (_x, z) => 12 + z * 0.20,
   heightAt: (_x, z) => 12 + z * 0.20,
-  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1.04, rolling: 0.018, speed: 1 }),
+  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1.04, rolling: 0.012, speed: 1 }),
   surfaceAt: () => 'asphalt',
   environment: () => ({ grip: 1 }),
   resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
@@ -147,7 +147,7 @@ assert.ok(downhillCar.forwardSpeed > 8.6);
 const uphillWorld = {
   surfaceHeightAt: (_x, z) => 12 - z * 0.12,
   heightAt: (_x, z) => 12 - z * 0.12,
-  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1.04, rolling: 0.018, speed: 1 }),
+  surfaceInfoAt: () => ({ type: 'asphalt', grip: 1.04, rolling: 0.012, speed: 1 }),
   surfaceAt: () => 'asphalt',
   environment: () => ({ grip: 1 }),
   resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
