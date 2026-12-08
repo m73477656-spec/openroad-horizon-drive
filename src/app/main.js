@@ -49,7 +49,7 @@ world.update(car.x,car.z,car.yaw,car.speedKmh);
 
 let started=false,paused=false,garageWasPause=false,cameraMode=0,loadingFrames=0;
 // Chase view follows the car automatically. Tab temporarily captures the mouse for free look.
-let orbitYaw=0,orbitPitch=.22,orbitDistance=12.5,pointerLocked=false,orbitFallback=false,freeLookActive=false,freeLookYaw=0,freeLookPitch=0,cameraFovOffset=0;
+let orbitYaw=0,orbitPitch=.22,orbitDistance=12.5,pointerLocked=false,orbitFallback=false,freeLookActive=false,freeLookYaw=0,freeLookPitch=0,cameraFovOffset=0,cameraFeedbackPhase=0;
 const camera={position:[0,5,13],target:[0,1,0],forward:[0,0,-1],fov:Math.PI/3.15};
 let pointerReleaseIntent=false,lastAbsoluteMouse=null;
 function syncPointerCursor(){
@@ -162,6 +162,7 @@ function setWeather(){const order=WEATHER_TYPES.map(w=>w.id);world.setWeather(or
 function updateCamera(dt){
  const f=[Math.sin(car.yaw),-Math.cos(car.yaw)],r=[Math.cos(car.yaw),Math.sin(car.yaw)],speed=car.speedKmh/3.6;
  let desired,target,lambda=6;
+ cameraFeedbackPhase += Math.max(0,dt) * (8 + Math.min(speed,75) * 0.22);
  if(cameraMode===1){
   // Driver eye point, offset to the left to align with the individually modelled cockpit.
   const cockpit=car.visual.cockpit||{eye:[-.30,1.12,.12],look:[0,-.17,-32],fov:Math.PI/2.55};
@@ -182,6 +183,15 @@ function updateCamera(dt){
   desired=[car.x-of[0]*horizontal,car.y+height,car.z-of[1]*horizontal];
   target=[car.x+of[0]*2.0,car.y+1.12,car.z+of[1]*2.0];lambda=6.8;
  }
+ if(cameraMode===0){
+  // Longitudinal acceleration gives the chase camera a small inertial lag.
+  const accelerationLag=clamp(car.longitudinalG||0,-2.5,2.5)*.045;
+  desired[0]-=f[0]*accelerationLag;desired[2]-=f[1]*accelerationLag;
+  // Road vibration is deliberately subtle and only appears at sustained speed.
+  const speedBlend=clamp((speed-30)/35,0,1),vibration=speedBlend*.016;
+  desired[0]+=Math.sin(cameraFeedbackPhase)*vibration;
+  desired[1]+=Math.cos(cameraFeedbackPhase*1.63)*vibration*.6;
+ }
  const impactShake=Math.min(.13,car.collisionImpulse*.0022),shakeClock=performance.now()*.045;
  if(cameraMode!==1){desired[0]+=Math.sin(shakeClock)*impactShake;desired[1]+=Math.cos(shakeClock*1.31)*impactShake*.65;}
  if(cameraMode===1){
@@ -191,7 +201,7 @@ function updateCamera(dt){
   for(let i=0;i<3;i++){camera.position[i]=damp(camera.position[i],desired[i],lambda,dt);camera.target[i]=damp(camera.target[i],target[i],7,dt);}
  }
  camera.forward=[camera.target[0]-camera.position[0],camera.target[1]-camera.position[1],camera.target[2]-camera.position[2]];
- camera.fov=(cameraMode===1?(car.visual.cockpit?.fov||Math.PI/2.55):Math.PI/3.15)+cameraFovOffset+Math.min(speed/450,.075)+(car.boosting?.045:0)+impactShake*.22;
+ camera.fov=(cameraMode===1?(car.visual.cockpit?.fov||Math.PI/2.55):Math.PI/3.15)+cameraFovOffset+Math.min(speed/360,.10)+(car.boosting?.05:0)+impactShake*.22;
 }
 
 
