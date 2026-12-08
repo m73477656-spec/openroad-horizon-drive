@@ -22,7 +22,7 @@ const VEHICLE_STATE_FIELDS = [
 
 export function copyVehicleState(next, old) {
   for (const key of VEHICLE_STATE_FIELDS) next[key] = old[key];
-  for (const key of ['wheelAngularSpeed','wheelSlipRatio','wheelSlipAngle','wheelNormalLoads','wheelLongitudinalForces','wheelLateralForces','wheelSteeringAngles']) {
+  for (const key of ['wheelAngularSpeed','wheelSlipRatio','wheelSlipAngle','_tireNormalLoadFilter','wheelNormalLoads','wheelLongitudinalForces','wheelLateralForces','wheelSteeringAngles']) {
     next[key] = [...(old[key] || [0,0,0,0])];
   }
   next.wheelCompression = [...(old.wheelCompression || [0,0,0,0])];
