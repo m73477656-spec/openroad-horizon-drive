@@ -55,10 +55,12 @@ const electric = CARS.find(spec => /электро/i.test(spec.type || ''));
 assert.ok(rwd && electric);
 
 const impactImpulseCar = carOnFlat(rwd);
+impactImpulseCar.y = 80;
 impactImpulseCar.collisionYawRate = 0.55;
 impactImpulseCar.update(1 / 120, idle, flatWorld());
-assert.ok(impactImpulseCar.yawRate > 0.5 && impactImpulseCar.yaw > 0,
-  'a collision angular impulse must rotate the chassis through the fixed-step integrator');
+assert.ok(impactImpulseCar.yawRate > 0.5 && impactImpulseCar.yaw > 0
+  && impactImpulseCar.collisionYawRate === 0,
+  'a collision angular impulse must be consumed once and integrated into free-flight chassis yaw');
 
 const staticCar = carOnFlat(rwd);
 advance(staticCar, flatWorld(), idle, 300);
