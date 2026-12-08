@@ -7,7 +7,7 @@ function world(heightAt) {
   return {
     heightAt,
     surfaceHeightAt: heightAt,
-    surfaceInfoAt: () => ({ type: 'asphalt', grip: 1.04, rolling: 0.018, speed: 1 }),
+    surfaceInfoAt: () => ({ type: 'asphalt', grip: 1.04, rolling: 0.012, speed: 1 }),
     environment: () => ({ grip: 1 }),
     resolveVehicleCollision: (x, z, vx, vz) => ({ x, z, vx, vz, hit: false, impact: 0, type: '' })
   };
