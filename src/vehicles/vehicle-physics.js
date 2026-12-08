@@ -403,7 +403,7 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
         && serviceBrake <= 0.02 && normalLoad > 1;
       const coastBrakeScale = clamp(speed / 0.4, 0, 1);
       const engineBrakeTorque = coastBrakeActive
-        ? (420 + Math.min(speed, 45) * 8) * coastBrakeScale * driveShares[index]
+        ? (650 + Math.min(speed, 45) * 14) * coastBrakeScale * driveShares[index]
         : 0;
       const brakeTorque = serviceBrakeTorque + engineBrakeTorque;
 
