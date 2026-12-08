@@ -96,7 +96,7 @@ const carSource=await read(new URL('../../../src/vehicles/car.js',import.meta.ur
 assert.ok(carSource.includes('steerAngle=axle<0?'),'front axle (negative local Z) must receive steering angle');
 assert.ok(carSource.includes("wheelRadius:design==='rally'?.38:.36"),'wheel mounting height must account for tire radius per design');
 assert.ok(carSource.includes('return mul(T, mul(RY, RX))'),'wheel steering must use Y yaw followed by X axle spin');
-assert.ok(carSource.includes('stepVehicleDynamics(this,dt,input,world,frameEnvironment)')&&vehiclePhysics.includes('surfaceHeight(world, wheelPosition.x, wheelPosition.z, car.yaw)'),'all wheel contact forces must sample the shared world surface inside the fixed-step solver');
+assert.ok(carSource.includes('stepVehicleDynamics(this,dt,input,world,frameEnvironment)')&&vehiclePhysics.includes('wheelPositions.map(point => surfaceHeight(world, point.x, point.z, car.yaw))')&&vehiclePhysics.includes('surfaces[index] = surfaceInfo(world, wheelPosition.x, wheelPosition.z, car.yaw)'),'all wheel contact forces must sample the shared world surface inside the fixed-step solver');
 assert.ok(vehiclePhysics.includes('collisionSweep')&&vehiclePhysics.includes('Math.ceil(distance / 0.55)'),'high-speed movement must use swept collision substeps');
 assert.ok(vehiclePhysics.includes('UNDERBODY_STIFFNESS')&&vehiclePhysics.includes('chassisContactStats'),'underbody contact must be integrated as a physical force');
 const smoke=await read(new URL('../integration/smoke-test.mjs',import.meta.url),'utf8');
