@@ -210,9 +210,15 @@ function tyreGrip(surface, weatherGrip, vehicleGrip) {
 function integrateWheelRotation(car, index, driveTorque, brakeTorque, step, radius, longitudinalSpeed) {
   const omega = finite(car.wheelAngularSpeed[index]);
   const oldForce = finite(car.wheelLongitudinalForces[index]);
-  const brakeSign = signOr(omega, signOr(longitudinalSpeed));
+  const brakeSign = Math.abs(omega) > 1e-5
+    ? Math.sign(omega)
+    : (Math.abs(longitudinalSpeed) > 1e-5 ? Math.sign(longitudinalSpeed) : 0);
   const wheelTorque = driveTorque - brakeTorque * brakeSign - oldForce * radius;
-  const next = clamp(omega + wheelTorque / WHEEL_INERTIA * step, -420, 420);
+  let next = clamp(omega + wheelTorque / WHEEL_INERTIA * step, -420, 420);
+  // A brake torque must not reverse a nearly stopped wheel. Without this
+  // static-friction guard, the discrete wheel integrator can flip its sign at
+  // parking speed and inject a small reverse tyre force on every substep.
+  if (brakeTorque > 0 && brakeSign !== 0 && next * brakeSign < 0) next = 0;
   car.wheelAngularSpeed[index] = next;
   return next;
 }
@@ -386,9 +392,20 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
       const absScale = serviceBrake > 0 && initialSlipRatio < -0.18 ? 0.28 : 1;
       if (absScale < 1) absActive = true;
       const brakeShare = wheel.front ? brakeBiasFront * 0.5 : (1 - brakeBiasFront) * 0.5;
-      const brakeTorque = handbrake
+      const serviceBrakeTorque = handbrake
         ? (wheel.front ? 0 : 4_800)
         : serviceBrake * 8_600 * brakeShare * absScale;
+      // Engine braking is applied through the driven tyres, so it shares the
+      // same friction-circle limit as acceleration and service braking. Fade
+      // it out as the car reaches walking speed to avoid creeping or reversing
+      // from a brake torque that remains non-zero at rest.
+      const coastBrakeActive = !handbrake && engineInput <= 0.02
+        && serviceBrake <= 0.02 && normalLoad > 1;
+      const coastBrakeScale = clamp(speed / 0.4, 0, 1);
+      const engineBrakeTorque = coastBrakeActive
+        ? (420 + Math.min(speed, 45) * 8) * coastBrakeScale * driveShares[index]
+        : 0;
+      const brakeTorque = serviceBrakeTorque + engineBrakeTorque;
 
       const spinSign = signOr(car.wheelAngularSpeed[index], signOr(wheelForwardSpeed));
       const driveSlip = Math.max(0, initialSlipRatio);
@@ -408,8 +425,14 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
         * (1 - Math.exp(-step / relaxationTime));
       const slipAngle = car.wheelSlipAngle[index];
       let longitudinalForce = frictionLimit * magicFormula(slipRatio, 10.5, 1.65, 0.97);
+      // Slip-angle cornering forces are not reliable at walking speed: the
+      // low-speed kinematic slip estimate otherwise lets a stationary car
+      // generate a full tyre force and pivot around its centre. Blend the
+      // lateral response in with forward wheel speed; longitudinal traction
+      // and braking remain available from rest.
+      const lowSpeedCornering = clamp(Math.abs(wheelForwardSpeed) / 2.5, 0, 1);
       let lateralForce = -frictionLimit * magicFormula(slipAngle, 7.8 * tuning.handling, 1.34, -1.55)
-        * signOr(wheelForwardSpeed);
+        * signOr(wheelForwardSpeed) * lowSpeedCornering;
       const combined = frictionLimit > 1e-5
         ? Math.hypot(longitudinalForce / frictionLimit, lateralForce / frictionLimit)
         : 0;
@@ -459,6 +482,13 @@ export function stepVehicleDynamics(car, dt, input, world, frameEnvironment = nu
     forwardSpeed += forwardAcceleration * step;
     sideSpeed += rightAcceleration * step;
     yawRate += yawAcceleration * step;
+    if (groundCount > 0) {
+      // The tyre slip-angle approximation can overstate yaw authority while a
+      // car is still launching. Bound grounded yaw response by rolling speed;
+      // airborne angular momentum remains unrestricted.
+      const yawRateLimit = Math.min(0.36, 0.025 + Math.abs(forwardSpeed) * 0.0125);
+      yawRate = clamp(yawRate, -yawRateLimit, yawRateLimit);
+    }
     const maxForward = Math.max(0, finite(car.spec?.topSpeed, 320) / 3.6 * 1.08);
     forwardSpeed = clamp(forwardSpeed, -18, maxForward);
     sideSpeed = clamp(sideSpeed, -45, 45);

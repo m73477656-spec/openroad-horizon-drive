@@ -1,6 +1,6 @@
 {
   "name": "openroad-horizon-drive",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "private": true,
   "description": "Procedural open-world driving game with four-wheel tyre dynamics, load transfer, automatic transmission and independent suspension",
   "type": "module",

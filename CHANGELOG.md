@@ -1,3 +1,10 @@
+## v0.17.1 — восстановлены плавный запуск и замедление накатом
+- Устранено чрезмерное вращение кузова на малой скорости: боковая сила шин плавно нарастает с продольной скоростью колеса, а скорость рыскания автомобиля с опорой на дорогу ограничена скоростью движения. В воздухе угловой момент сохраняется.
+- Возвращено торможение двигателем через ведущие колёса. Оно использует общий предел сцепления шины и ослабевает у полной остановки, не заставляя машину ползти назад.
+- Исправлена интеграция колёсных тормозов на малой скорости: тормозной момент больше не переворачивает знак угловой скорости колеса.
+- Добавлены регрессии на старт с полным рулём, остановку после отпускания газа и ускорение под действием силы тяжести на спуске.
+- Версия релиза и namespace Service Worker обновлены до v0.17.1.
+
 ## v0.17.0 — rebuilt four-wheel vehicle dynamics
 - Replaced the previous axle-level tyre/steering calculation with a four-contact rigid-body model. Each wheel now has its own angular velocity, slip ratio, slip angle, normal load, longitudinal force, lateral force, steering angle and brake torque.
 - Added a nonlinear Pacejka-shaped tyre response with a combined-slip friction ellipse. Engine drive and braking therefore consume the same tyre grip that is needed to corner.
