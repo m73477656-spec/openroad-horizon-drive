@@ -351,7 +351,7 @@ export class Car {
   constructor(spec, visual, x = 0, z = 0) {
     this.spec = spec; this.visual = visual; this.x = x; this.z = z; this.y = 0; this.yaw = 0;
     this.vx = 0; this.vz = 0; this.forwardSpeed = 0; this.sideSpeed = 0; this.yawRate = 0; this.wheelSpin = 0;
-    this.wheelAngularSpeed=[0,0,0,0];this.wheelSlipRatio=[0,0,0,0];this.wheelSlipAngle=[0,0,0,0];
+    this.wheelAngularSpeed=[0,0,0,0];this.wheelSlipRatio=[0,0,0,0];this.wheelSlipAngle=[0,0,0,0];this._tireNormalLoadFilter=[0,0,0,0];
     this.wheelNormalLoads=[0,0,0,0];this.wheelLongitudinalForces=[0,0,0,0];this.wheelLateralForces=[0,0,0,0];this.wheelSteeringAngles=[0,0,0,0];
     this.steer = 0; this.steeringAngle=0; this.rpm = .12; this.engineRPM=850; this.gear = 1; this._shiftTimer=0; this._physicsInitialized=false; this.nitro = 100; this.boosting = false;
     this.bounce = 0; this.bounceVelocity = 0;
@@ -368,7 +368,7 @@ export class Car {
   resetDynamics() {
     this.vx=this.vz=this.forwardSpeed=this.sideSpeed=this.yawRate=this.collisionYawRate=0;this._physicsAccumulator=0;
     this.wheelSpin=0;this.steer=0;this.steeringAngle=0;
-    this.wheelAngularSpeed=[0,0,0,0];this.wheelSlipRatio=[0,0,0,0];this.wheelSlipAngle=[0,0,0,0];
+    this.wheelAngularSpeed=[0,0,0,0];this.wheelSlipRatio=[0,0,0,0];this.wheelSlipAngle=[0,0,0,0];this._tireNormalLoadFilter=[0,0,0,0];
     this.wheelNormalLoads=[0,0,0,0];this.wheelLongitudinalForces=[0,0,0,0];this.wheelLateralForces=[0,0,0,0];this.wheelSteeringAngles=[0,0,0,0];
     this.engineRPM=/electric|электр/i.test(String(this.spec?.design||'')+' '+String(this.spec?.type||''))?0:850;
     this.rpm=this.engineRPM===0?0:.02;this.gear=1;this._shiftTimer=0;this._physicsInitialized=true;
