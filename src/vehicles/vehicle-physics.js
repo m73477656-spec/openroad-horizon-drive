@@ -83,7 +83,7 @@ function surfaceInfo(world, x, z, yaw) {
   if (value) return value;
   const type = world?.surfaceAt?.(x, z, yaw) || 'asphalt';
   const fallback = {
-    asphalt: { grip: 1.04, rolling: 0.018 },
+    asphalt: { grip: 1.04, rolling: 0.012 },
     shoulder: { grip: 0.92, rolling: 0.055 },
     gravel: { grip: 0.68, rolling: 0.14 },
     grass: { grip: 0.74, rolling: 0.11 },
